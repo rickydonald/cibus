@@ -3,9 +3,9 @@
     import {
         fetchEatRight,
         redirectIfEatRightConnectRequired,
-    } from "$lib/utils/eatright-client";
+    } from "#lib/utils/eatright-client.ts";
     import { page } from "$app/state";
-    import OrderPlacedOverlay from "$lib/components/custom/OrderPlacedOverlay.svelte";
+    import OrderPlacedOverlay from "#lib/components/custom/OrderPlacedOverlay.svelte";
     import {
         CheckIcon,
         DownloadIcon,
@@ -14,8 +14,8 @@
         TimerOffIcon,
     } from "@lucide/svelte";
     import { XCloseIcon } from "@untitled-theme/icons-svelte";
-    import InstallSheet from "$lib/components/custom/InstallSheet.svelte";
-    import { install } from "$lib/client/install.svelte";
+    import InstallSheet from "#lib/components/custom/InstallSheet.svelte";
+    import { install } from "#lib/client/install.svelte.ts";
     import { toast } from "svelte-sonner";
     import { scale } from "svelte/transition";
     import { onMount } from "svelte";
@@ -23,15 +23,15 @@
     import {
         createVisibilityPoller,
         type VisibilityPoller,
-    } from "$lib/utils/visibility-poller";
-    import { normalizeStoreName } from "$lib/utils/display-text";
-    import { contentReveal, slideDown } from "$lib/utils/transitions";
+    } from "#lib/utils/visibility-poller.ts";
+    import { normalizeStoreName } from "#lib/utils/display-text.ts";
+    import { contentReveal, slideDown } from "#lib/utils/transitions.ts";
     import {
         ORDER_TIME_ZONE,
         isActiveOrder,
         orderState,
         parseOrderDate,
-    } from "$lib/utils/orders";
+    } from "#lib/utils/orders.ts";
 
     type OrderItem = {
         order_item_id: number;

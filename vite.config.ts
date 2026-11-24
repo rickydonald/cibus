@@ -17,10 +17,8 @@ export default defineConfig({
 		sveltekit({
 			serviceWorker: {
 				// Registration is handled in the root layout so updates can switch
-				// atomically. Launch images are OS-only and should not inflate the
-				// service worker's runtime asset list.
-				register: false,
-				files: (file) => !file.startsWith('splash/') && file !== '.DS_Store'
+				// atomically. Asset filtering lives in src/service-worker/index.ts.
+				register: false
 			},
 			compilerOptions: {
 				// Force runes mode for the project, except for libraries. Can be removed in svelte 6.

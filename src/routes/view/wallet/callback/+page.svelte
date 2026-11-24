@@ -10,9 +10,9 @@
     import {
         fetchEatRight,
         redirectIfEatRightConnectRequired,
-    } from "$lib/utils/eatright-client";
-    import { clearPendingPayment } from "$lib/client/pending-payment";
-    import Spinner from "$lib/components/custom/Spinner.svelte";
+    } from "#lib/utils/eatright-client.ts";
+    import { clearPendingPayment } from "#lib/client/pending-payment.ts";
+    import Spinner from "#lib/components/custom/Spinner.svelte";
 
     type VerifyState = "verifying" | "success" | "failed" | "pending";
 

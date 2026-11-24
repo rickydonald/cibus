@@ -1,14 +1,14 @@
 <script lang="ts">
 	import "./layout.css";
 	import "@ricky-donald/hades/styles.css"
-	import favicon from "$lib/assets/logos/icon.png";
+	import favicon from "#lib/assets/logos/icon.png";
 	import { Toaster } from "svelte-sonner";
 	import { onMount } from "svelte";
 	import { onNavigate } from "$app/navigation";
-	import { dev } from "$app/environment";
-	import { isHubRoute } from "$lib/nav";
-	import { install } from "$lib/client/install.svelte";
-	import { iosSplashScreens } from "$lib/pwa";
+	import { dev } from "$app/env";
+	import { isHubRoute } from "#lib/nav.ts";
+	import { install } from "#lib/client/install.svelte.ts";
+	import { iosSplashScreens } from "#lib/pwa.ts";
 
 	let { children } = $props();
 
@@ -50,6 +50,8 @@
 
 			void navigator.serviceWorker
 				.register("/service-worker.js", {
+					// Kit 3 builds the worker as an ES module.
+					type: "module",
 					scope: "/",
 					updateViaCache: "none",
 				})

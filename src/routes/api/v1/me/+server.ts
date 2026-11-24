@@ -2,10 +2,10 @@ import { json } from "@sveltejs/kit";
 import {
   foodcourtAuthErrorResponse,
   resolveEatRightSessionFromEvent,
-} from "$lib/server/eatright";
-import { getAccountSummary } from "$lib/server/eatright-data";
-import { FoodcourtApiError } from "$lib/server/foodcourt-api";
-import { DEV_MODE } from "$lib/server/dev";
+} from "#lib/server/eatright.ts";
+import { getAccountSummary } from "#lib/server/eatright-data.ts";
+import { FoodcourtApiError } from "#lib/server/foodcourt-api.ts";
+import { DEV_MODE } from "#lib/server/dev.ts";
 
 export async function GET(event) {
   if (DEV_MODE) {

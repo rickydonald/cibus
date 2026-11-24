@@ -1,8 +1,8 @@
 <script lang="ts">
-    import AuthShell from "$lib/components/custom/AuthShell.svelte";
-    import RegistrationSwitch from "$lib/components/custom/RegistrationSwitch.svelte";
-    import Spinner from "$lib/components/custom/Spinner.svelte";
-    import { withViewTransition } from "$lib/view-transition";
+    import AuthShell from "#lib/components/custom/AuthShell.svelte";
+    import RegistrationSwitch from "#lib/components/custom/RegistrationSwitch.svelte";
+    import Spinner from "#lib/components/custom/Spinner.svelte";
+    import { withViewTransition } from "#lib/view-transition.ts";
     import { fade, slide } from "svelte/transition";
     import {
         ArrowRightIcon,

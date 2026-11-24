@@ -1,11 +1,12 @@
 import { json, type RequestHandler } from "@sveltejs/kit";
-import { clearEatRightSessionCookie } from "$lib/server/eatright";
-import { foodcourtApiRequest } from "$lib/server/foodcourt-api";
+import { clearEatRightSessionCookie } from "#lib/server/eatright.ts";
+import { foodcourtApiRequest } from "#lib/server/foodcourt-api.ts";
+import { DEV_MODE } from "#lib/server/dev.ts";
 
 export const POST: RequestHandler = async (event) => {
     const accessToken = event.locals.eatRightAuth?.accessToken;
     try {
-        if (accessToken) {
+        if (accessToken && !DEV_MODE) {
             await foodcourtApiRequest("/ajax/api/logout.jsp", {
                 method: "POST",
                 accessToken,

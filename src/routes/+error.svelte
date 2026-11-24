@@ -1,7 +1,7 @@
 <script lang="ts">
     import { page } from "$app/state";
     import { ArrowRight, RotateCcw, UtensilsCrossed } from "@lucide/svelte";
-    import { getPageError } from "$lib/utils/page-error";
+    import { getPageError } from "#lib/utils/page-error.ts";
 
     const error = $derived(getPageError(page.status));
 </script>

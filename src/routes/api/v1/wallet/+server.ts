@@ -3,16 +3,16 @@ import {
   eatRightSessionExpiredResponse,
   foodcourtAuthErrorResponse,
   resolveEatRightSessionFromEvent,
-} from "$lib/server/eatright";
-import { clearEatRightDataCache, getAccountSummary, getWalletTransactions } from "$lib/server/eatright-data";
-import { DEV_MODE } from "$lib/server/dev";
-import { officialApiUrl, foodcourtApiRequest, FoodcourtApiError } from "$lib/server/foodcourt-api";
-import { createPaymentCallbackPath } from "$lib/server/payment-callback";
-import { isValidRechargeAmount } from "$lib/wallet";
+} from "#lib/server/eatright.ts";
+import { clearEatRightDataCache, getAccountSummary, getWalletTransactions } from "#lib/server/eatright-data.ts";
+import { DEV_MODE } from "#lib/server/dev.ts";
+import { officialApiUrl, foodcourtApiRequest, FoodcourtApiError } from "#lib/server/foodcourt-api.ts";
+import { createPaymentCallbackPath } from "#lib/server/payment-callback.ts";
+import { isValidRechargeAmount } from "#lib/wallet.ts";
 import {
   paginateWalletTransactions,
   parseWalletTransactionPage,
-} from "$lib/wallet-pagination";
+} from "#lib/wallet-pagination.ts";
 
 const PAYMENT_INIT_TIMEOUT_MS = 15_000;
 

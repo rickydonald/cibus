@@ -17,8 +17,8 @@
         XIcon,
     } from "@lucide/svelte";
     import { toast } from "svelte-sonner";
-    import Spinner from "$lib/components/custom/Spinner.svelte";
-    import { redirectIfEatRightConnectRequired } from "$lib/client/eatright-client";
+    import Spinner from "#lib/components/custom/Spinner.svelte";
+    import { redirectIfEatRightConnectRequired } from "#lib/client/eatright-client.ts";
     import {
         MAX_PASSKEYS_PER_ACCOUNT,
         PasskeyApiError,
@@ -30,7 +30,7 @@
         revokePasskey,
         supportsPasskeys,
         type PasskeySummary,
-    } from "$lib/client/passkeys";
+    } from "#lib/client/passkeys.ts";
 
     let {
         open = $bindable(false),

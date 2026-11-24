@@ -3,16 +3,16 @@ import {
   isGuestUserId,
   normalizePasswordResetUserId,
   validateResetPassword,
-} from "$lib/password-reset";
+} from "#lib/password-reset.ts";
 import {
   foodcourtApiRequest,
   FoodcourtApiError,
-} from "$lib/server/foodcourt-api";
+} from "#lib/server/foodcourt-api.ts";
 import {
   DEFAULT_RATE_LIMIT_WINDOW_MS,
   enforceRateLimits,
-} from "$lib/server/rate-limit";
-import { clearEatRightSessionCookie } from "$lib/server/eatright";
+} from "#lib/server/rate-limit.ts";
+import { clearEatRightSessionCookie } from "#lib/server/eatright.ts";
 
 const noStore = { "Cache-Control": "no-store" };
 type ResetResponse = { status?: string; message?: string };

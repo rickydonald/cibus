@@ -5,23 +5,23 @@
         XCloseIcon,
     } from "@untitled-theme/icons-svelte";
     import { onMount } from "svelte";
-    import { fetchEatRight } from "$lib/utils/eatright-client";
+    import { fetchEatRight } from "#lib/utils/eatright-client.ts";
     import {
         confirmationUrl,
         isActiveOrder,
         orderState,
         parseOrderDate,
         type EatRightOrder,
-    } from "$lib/utils/orders";
-    import { createVisibilityPoller } from "$lib/utils/visibility-poller";
-    import { normalizeStoreName } from "$lib/utils/display-text";
+    } from "#lib/utils/orders.ts";
+    import { createVisibilityPoller } from "#lib/utils/visibility-poller.ts";
+    import { normalizeStoreName } from "#lib/utils/display-text.ts";
 
     const DISMISSED_ORDER_KEY = "eatright:dismissed-current-order";
 
-    let { stacked = false, onActiveChange } = $props<{
+    let { stacked = false, onActiveChange }: {
         stacked?: boolean;
         onActiveChange?: (active: boolean) => void;
-    }>();
+    } = $props();
 
     let activeOrders = $state<EatRightOrder[]>([]);
     let dismissed = $state(false);

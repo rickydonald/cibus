@@ -2,11 +2,11 @@ import { json } from "@sveltejs/kit";
 import {
   eatRightSessionExpiredResponse,
   resolveEatRightSessionFromEvent,
-} from "$lib/server/eatright";
-import { clearEatRightDataCache } from "$lib/server/eatright-data";
-import { DEV_MODE } from "$lib/server/dev";
-import { officialApiUrl } from "$lib/server/foodcourt-api";
-import { hasDuplicateItemIds } from "$lib/order-validation";
+} from "#lib/server/eatright.ts";
+import { clearEatRightDataCache } from "#lib/server/eatright-data.ts";
+import { DEV_MODE } from "#lib/server/dev.ts";
+import { officialApiUrl } from "#lib/server/foodcourt-api.ts";
+import { hasDuplicateItemIds } from "#lib/order-validation.ts";
 
 const MAX_BODY_BYTES = 64 * 1024;
 const MAX_CART_ITEMS = 50;

@@ -1,5 +1,5 @@
 import { goto } from "$app/navigation";
-import { clearCachedEatRightProfile } from "$lib/client/eatright-profile";
+import { clearCachedEatRightProfile } from "#lib/client/eatright-profile.ts";
 
 const EATRIGHT_CONNECT_ERROR_CODES = new Set([
     "eatright_session_missing",

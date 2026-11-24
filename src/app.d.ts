@@ -4,8 +4,8 @@ declare global {
 	namespace App {
 		// interface Error {}
 		interface Locals {
-			eatRightAuth: import("$lib/server/eatright").EatRightAuthSession | null;
-			eatRightAuthError: import("$lib/server/eatright").EatRightAuthErrorCode | null;
+			eatRightAuth: import("#lib/server/eatright.ts").EatRightAuthSession | null;
+			eatRightAuthError: import("#lib/server/eatright.ts").EatRightAuthErrorCode | null;
 		}
 		// interface PageData {}
 		interface PageState {

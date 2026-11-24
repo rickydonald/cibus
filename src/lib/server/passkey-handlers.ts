@@ -5,7 +5,7 @@ import {
     verifyAuthenticationResponse,
     verifyRegistrationResponse,
     type AuthenticationResponseJSON,
-    type AuthenticatorTransportFuture,
+    type AuthenticatorTransport,
     type COSEAlgorithmIdentifier,
     type RegistrationResponseJSON,
     type WebAuthnCredential,
@@ -48,13 +48,11 @@ import {
 
 const NO_STORE = { "Cache-Control": "no-store" };
 const SUPPORTED_ALGORITHMS = [-7, -257] satisfies COSEAlgorithmIdentifier[];
-const VALID_TRANSPORTS = new Set<AuthenticatorTransportFuture>([
+const VALID_TRANSPORTS = new Set<AuthenticatorTransport>([
     "ble",
-    "cable",
     "hybrid",
     "internal",
     "nfc",
-    "smart-card",
     "usb",
 ]);
 
@@ -133,17 +131,17 @@ function currentPasswordFrom(body: Record<string, unknown>): string | null {
     return password.length >= 1 && password.length <= 128 ? password : null;
 }
 
-function normalizeTransports(value: unknown): AuthenticatorTransportFuture[] {
+function normalizeTransports(value: unknown): AuthenticatorTransport[] {
     if (value === undefined || value === null) return [];
     if (!Array.isArray(value) || value.length > 8) {
         throw new InvalidPasskeyServiceResponseError();
     }
-    const transports: AuthenticatorTransportFuture[] = [];
+    const transports: AuthenticatorTransport[] = [];
     for (const item of value) {
-        if (typeof item !== "string" || !VALID_TRANSPORTS.has(item as AuthenticatorTransportFuture)) {
+        if (typeof item !== "string" || !VALID_TRANSPORTS.has(item as AuthenticatorTransport)) {
             throw new InvalidPasskeyServiceResponseError();
         }
-        const transport = item as AuthenticatorTransportFuture;
+        const transport = item as AuthenticatorTransport;
         if (!transports.includes(transport)) transports.push(transport);
     }
     return transports;
@@ -291,7 +289,7 @@ function registrationConflict(error: unknown): Response | null {
 
 function registrationContextCredentials(value: unknown): Array<{
     id: string;
-    transports?: AuthenticatorTransportFuture[];
+    transports?: AuthenticatorTransport[];
 }> {
     if (!Array.isArray(value) || value.length > 32) {
         throw new InvalidPasskeyServiceResponseError();

@@ -1,14 +1,14 @@
 <script lang="ts">
-    import AuthShell from "$lib/components/custom/AuthShell.svelte";
-    import Spinner from "$lib/components/custom/Spinner.svelte";
-    import OtpInput from "$lib/components/custom/OtpInput.svelte";
-    import { withViewTransition } from "$lib/view-transition";
+    import AuthShell from "#lib/components/custom/AuthShell.svelte";
+    import Spinner from "#lib/components/custom/Spinner.svelte";
+    import OtpInput from "#lib/components/custom/OtpInput.svelte";
+    import { withViewTransition } from "#lib/view-transition.ts";
     import {
         isGuestUserId,
         normalizePasswordResetOtp,
         normalizePasswordResetUserId,
         validateResetPassword,
-    } from "$lib/password-reset";
+    } from "#lib/password-reset.ts";
     import { slide } from "svelte/transition";
     import {
         ArrowRightIcon,

@@ -1,5 +1,5 @@
-import { browser } from "$app/environment";
-import { CHECKOUT_ID_PATTERN, createCheckoutId } from "$lib/checkout-id";
+import { browser } from "$app/env";
+import { CHECKOUT_ID_PATTERN, createCheckoutId } from "#lib/checkout-id.ts";
 
 const STORAGE_PREFIX = "eatright:order-checkout:";
 const MAX_AGE_MS = 24 * 60 * 60 * 1000;

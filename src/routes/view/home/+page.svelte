@@ -1,6 +1,6 @@
 <script lang="ts">
-    import ContentWrapper from "$lib/components/ui/ContentWrapper.svelte";
-    import MainContainer from "$lib/components/ui/MainContainer.svelte";
+    import ContentWrapper from "#lib/components/ui/ContentWrapper.svelte";
+    import MainContainer from "#lib/components/ui/MainContainer.svelte";
     import { ChevronRightIcon } from "@untitled-theme/icons-svelte";
 
     import { goto } from "$app/navigation";
@@ -8,21 +8,21 @@
     import {
         fetchEatRight,
         redirectIfEatRightConnectRequired,
-    } from "$lib/utils/eatright-client";
+    } from "#lib/utils/eatright-client.ts";
     import {
         cacheEatRightProfile,
         getCachedEatRightProfile,
         type CachedEatRightProfile,
-    } from "$lib/client/eatright-profile";
+    } from "#lib/client/eatright-profile.ts";
 
-    import { cart } from "$lib/store/cart.svelte";
+    import { cart } from "#lib/store/cart.svelte.ts";
 
-    import FloatingCartBar from "$lib/components/custom/FloatingCartBar.svelte";
-    import Spinner from "$lib/components/custom/Spinner.svelte";
-    import { Settings, WalletIcon } from "@lucide/svelte";
-    import helpers from "$lib/helpers";
-    import { greetingName } from "$lib/utils/person-name";
-    import { normalizeStoreName } from "$lib/utils/display-text";
+    import FloatingCartBar from "#lib/components/custom/FloatingCartBar.svelte";
+    import Spinner from "#lib/components/custom/Spinner.svelte";
+    import { Plus, Settings } from "@lucide/svelte";
+    import helpers from "#lib/helpers.ts";
+    import { greetingName } from "#lib/utils/person-name.ts";
+    import { normalizeStoreName } from "#lib/utils/display-text.ts";
 
     type Outlet = {
         id: number;
@@ -189,69 +189,41 @@
                 <!-- Wallet Hero Card -->
                 <div class="mt-5 px-5 max-w-md mx-auto lg:max-w-2xl">
                     <div
-                        class="relative overflow-hidden rounded-[28px] bg-primary p-6 text-white shadow-card"
+                        class="relative overflow-hidden rounded-3xl bg-primary px-5 py-4 text-white shadow-card"
                     >
-                        <!-- Light same-hue wash adds depth without adding a new color. -->
-                        <div
-                            class="absolute inset-0 bg-[linear-gradient(140deg,rgba(255,255,255,0.18),rgba(255,255,255,0.04)_35%,rgba(255,255,255,0)_55%),linear-gradient(320deg,rgba(120,26,4,0.30),rgba(120,26,4,0)_50%)]"
-                        ></div>
-
-                        <div class="relative z-10">
-                            <div class="flex items-center justify-center">
-                                <div class="min-w-0">
-                                    <p
-                                        class="text-[10px] uppercase tracking-[0.16em] text-white/60 font-bold text-center"
-                                    >
-                                        {#if walletOwnerName && walletOwnerName.length < 9}
-                                            {walletOwnerName}'s Wallet Balance
-                                        {:else}
-                                            Wallet Balance
-                                        {/if}
-                                    </p>
-
-                                    <div
-                                        class="mt-2 h-12 flex items-center justify-center"
-                                    >
-                                        {#if accountDetails}
-                                            <h2
-                                                class="flex items-baseline text-5xl font-bold tabular-nums"
-                                            >
-                                                <span
-                                                    class="text-white/50 text-4xl mr-1 font-normal"
-                                                    >₹</span
-                                                >
-                                                <span
-                                                    >{getBalanceMajor(
-                                                        accountDetails?.walletBalance,
-                                                    )}.</span
-                                                >
-                                                <span
-                                                    class="text-3xl font-medium text-white/50"
-                                                    >{getBalanceMinor(
-                                                        accountDetails?.walletBalance,
-                                                    )}</span
-                                                >
-                                            </h2>
-                                        {:else}
-                                            <div
-                                                class="h-10 w-40 animate-pulse rounded-circle bg-white/15"
-                                            ></div>
-                                        {/if}
-                                    </div>
+                        <div class="flex items-center justify-between gap-3">
+                            <div class="min-w-0">
+                                <p class="text-xs font-semibold">
+                                    Wallet balance
+                                </p>
+                                <div class="mt-0.5 h-10 flex items-center">
+                                    {#if accountDetails}
+                                        <h2
+                                            class="truncate font-display text-[2rem] font-semibold leading-none tabular-nums"
+                                        >
+                                            ₹{getBalanceMajor(
+                                                accountDetails?.walletBalance,
+                                            )}.{getBalanceMinor(
+                                                accountDetails?.walletBalance,
+                                            )}
+                                        </h2>
+                                    {:else}
+                                        <div
+                                            class="h-8 w-32 animate-pulse rounded-circle bg-white/15"
+                                        ></div>
+                                    {/if}
                                 </div>
                             </div>
 
-                            <div class="mt-6 flex items-center gap-3">
-                                <button
-                                    onclick={() =>
-                                        goto("/view/wallet?action=add-money")}
-                                    class="flex-1 h-11 rounded-circle bg-surface px-3 text-sm text-primary-ink flex items-center justify-center gap-2 font-bold hover:bg-primary-soft active:scale-98 transition whitespace-nowrap"
-                                    aria-label="Add Money to Wallet"
-                                >
-                                    <WalletIcon size="18" />
-                                    <span>Add Money</span>
-                                </button>
-                            </div>
+                            <button
+                                onclick={() =>
+                                    goto("/view/wallet?action=add-money")}
+                                class="h-11 shrink-0 rounded-circle bg-surface px-4 text-sm text-primary-ink flex items-center gap-1.5 font-bold hover:bg-primary-soft active:scale-98 transition whitespace-nowrap"
+                                aria-label="Add Money to Wallet"
+                            >
+                                <Plus size="16" strokeWidth={2.5} />
+                                <span>Add money</span>
+                            </button>
                         </div>
                     </div>
                 </div>

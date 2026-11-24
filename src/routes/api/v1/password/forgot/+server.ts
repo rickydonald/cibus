@@ -2,15 +2,15 @@ import { json, type RequestHandler } from "@sveltejs/kit";
 import {
   isGuestUserId,
   normalizePasswordResetUserId,
-} from "$lib/password-reset";
+} from "#lib/password-reset.ts";
 import {
   foodcourtApiRequest,
   FoodcourtApiError,
-} from "$lib/server/foodcourt-api";
+} from "#lib/server/foodcourt-api.ts";
 import {
   DEFAULT_RATE_LIMIT_WINDOW_MS,
   enforceRateLimits,
-} from "$lib/server/rate-limit";
+} from "#lib/server/rate-limit.ts";
 
 const noStore = { "Cache-Control": "no-store" };
 

@@ -3,7 +3,7 @@
     import {
         fetchEatRight,
         redirectIfEatRightConnectRequired,
-    } from "$lib/utils/eatright-client";
+    } from "#lib/utils/eatright-client.ts";
     import {
         ArrowLeftIcon,
         ShoppingCart01Icon,
@@ -14,21 +14,21 @@
         Trash01Icon,
         ChevronRightIcon,
     } from "@untitled-theme/icons-svelte";
-    import Spinner from "$lib/components/custom/Spinner.svelte";
-    import { cart, type CartItem } from "$lib/stores/cart.svelte";
-    import { availableItemQuantity } from "$lib/cart-quantity";
+    import Spinner from "#lib/components/custom/Spinner.svelte";
+    import { cart, type CartItem } from "#lib/stores/cart.svelte";
+    import { availableItemQuantity } from "#lib/cart-quantity.ts";
     import { onMount } from "svelte";
-    import helpers from "$lib/helpers";
+    import helpers from "#lib/helpers.ts";
     import { fly, fade } from "svelte/transition";
     import { flip } from "svelte/animate";
-    import { contentReveal, collapse } from "$lib/utils/transitions";
+    import { contentReveal, collapse } from "#lib/utils/transitions.ts";
     import { toast } from "svelte-sonner";
-    import { createCheckoutCartSnapshot } from "$lib/checkout-cart-snapshot";
+    import { createCheckoutCartSnapshot } from "#lib/checkout-cart-snapshot.ts";
     import {
         clearPendingOrderCheckout,
         getOrCreatePendingOrderCheckout,
-    } from "$lib/client/pending-order-checkout";
-    import { normalizeStoreName } from "$lib/utils/display-text";
+    } from "#lib/client/pending-order-checkout.ts";
+    import { normalizeStoreName } from "#lib/utils/display-text.ts";
     import { WalletIcon } from "@lucide/svelte";
 
     const ALL_STORES_CLOSED_MESSAGE =
@@ -586,7 +586,7 @@
                         {:else if checkoutAvailabilityMessage}
                             Remove closed items
                         {:else}
-                            Review Order
+                            Review Payment
                             <ChevronRightIcon class="h-4 w-4" />
                         {/if}
                     </button>

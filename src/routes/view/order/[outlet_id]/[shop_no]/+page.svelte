@@ -1,7 +1,7 @@
 <script lang="ts">
     import type { PageProps } from "./$types";
-    import { cart } from "$lib/stores/cart.svelte";
-    import { availableItemQuantity } from "$lib/cart-quantity";
+    import { cart } from "#lib/stores/cart.svelte";
+    import { availableItemQuantity } from "#lib/cart-quantity.ts";
     import { onMount } from "svelte";
     import {
         ArrowLeftIcon,
@@ -15,14 +15,14 @@
     import {
         fetchEatRight,
         redirectIfEatRightConnectRequired,
-    } from "$lib/utils/eatright-client";
-    import FloatingCartBar from "$lib/components/custom/FloatingCartBar.svelte";
+    } from "#lib/utils/eatright-client.ts";
+    import FloatingCartBar from "#lib/components/custom/FloatingCartBar.svelte";
     import {
         normalizeMenuCategory,
         normalizeMenuItemName,
         normalizeStoreName,
-    } from "$lib/utils/display-text";
-    import { contentReveal } from "$lib/utils/transitions";
+    } from "#lib/utils/display-text.ts";
+    import { contentReveal } from "#lib/utils/transitions.ts";
     import { goto } from "$app/navigation";
 
     let { params }: PageProps = $props();

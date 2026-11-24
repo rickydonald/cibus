@@ -1,9 +1,9 @@
 <script lang="ts">
     import { page } from "$app/state";
-    import { isHubRoute } from "$lib/nav";
-    import BottomNav from "$lib/components/custom/BottomNav.svelte";
-    import SideNav from "$lib/components/custom/SideNav.svelte";
-    import { cart } from "$lib/stores/cart.svelte";
+    import { isHubRoute } from "#lib/nav.ts";
+    import BottomNav from "#lib/components/custom/BottomNav.svelte";
+    import SideNav from "#lib/components/custom/SideNav.svelte";
+    import { cart } from "#lib/stores/cart.svelte";
 
     let { data, children }: {
         data: { userid: string };

@@ -1,8 +1,8 @@
 <script lang="ts">
-    import { cart } from "$lib/stores/cart.svelte";
+    import { cart } from "#lib/stores/cart.svelte";
     import { page } from "$app/state";
-    import { isHubRoute } from "$lib/nav";
-    import helpers from "$lib/helpers";
+    import { isHubRoute } from "#lib/nav.ts";
+    import helpers from "#lib/helpers.ts";
     import { ArrowRightIcon } from "@lucide/svelte";
 
     // Sit above the bottom tab bar on hub pages, hug the bottom elsewhere.

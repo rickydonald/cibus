@@ -1,23 +1,23 @@
 <script lang="ts">
     import { goto } from "$app/navigation";
     import { page } from "$app/state";
-    import { env } from "$env/dynamic/public";
+    import * as env from "$app/env/public";
     import { onMount } from "svelte";
     import {
         cacheEatRightProfile,
         clearCachedEatRightProfile,
-    } from "$lib/client/eatright-profile";
+    } from "#lib/client/eatright-profile.ts";
     import {
         authenticateWithPasskey,
         cancelPasskeyAuthentication,
         getPasskeyErrorMessage,
         supportsPasskeyAutofill,
         supportsPasskeys,
-    } from "$lib/client/passkeys";
-    import { getSafeRedirectPath } from "$lib/auth-redirect";
-    import { isGuestUserId } from "$lib/password-reset";
-    import AuthShell from "$lib/components/custom/AuthShell.svelte";
-    import Spinner from "$lib/components/custom/Spinner.svelte";
+    } from "#lib/client/passkeys.ts";
+    import { getSafeRedirectPath } from "#lib/auth-redirect.ts";
+    import { isGuestUserId } from "#lib/password-reset.ts";
+    import AuthShell from "#lib/components/custom/AuthShell.svelte";
+    import Spinner from "#lib/components/custom/Spinner.svelte";
     import { slide } from "svelte/transition";
     import {
         ArrowRightIcon,

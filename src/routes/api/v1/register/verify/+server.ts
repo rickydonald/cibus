@@ -5,11 +5,11 @@ import {
     RegistrationApiError,
     registrationStatusError,
     validateRegistrationInput,
-} from "$lib/server/registration";
+} from "#lib/server/registration.ts";
 import {
     DEFAULT_RATE_LIMIT_WINDOW_MS,
     enforceRateLimits,
-} from "$lib/server/rate-limit";
+} from "#lib/server/rate-limit.ts";
 
 const noStore = { "Cache-Control": "no-store" };
 

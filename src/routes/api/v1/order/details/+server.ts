@@ -2,9 +2,9 @@ import { json } from "@sveltejs/kit";
 import {
   foodcourtAuthErrorResponse,
   resolveEatRightSessionFromEvent,
-} from "$lib/server/eatright";
-import { DEV_MODE } from "$lib/server/dev";
-import { foodcourtApiRequest, FoodcourtApiError } from "$lib/server/foodcourt-api";
+} from "#lib/server/eatright.ts";
+import { DEV_MODE } from "#lib/server/dev.ts";
+import { foodcourtApiRequest, FoodcourtApiError } from "#lib/server/foodcourt-api.ts";
 
 export async function GET(event) {
   const { url } = event;

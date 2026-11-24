@@ -3,7 +3,7 @@
     import {
         fetchEatRight,
         redirectIfEatRightConnectRequired,
-    } from "$lib/utils/eatright-client";
+    } from "#lib/utils/eatright-client.ts";
     import {
         CheckIcon,
         ChevronRightIcon,
@@ -12,7 +12,7 @@
         RefreshCw01Icon,
         XCloseIcon,
     } from "@untitled-theme/icons-svelte";
-    import Spinner from "$lib/components/custom/Spinner.svelte";
+    import Spinner from "#lib/components/custom/Spinner.svelte";
     import { onMount } from "svelte";
     import {
         confirmationUrl,
@@ -20,10 +20,10 @@
         orderTime,
         parseOrderDate,
         type EatRightOrder,
-    } from "$lib/utils/orders";
-    import { normalizeStoreName } from "$lib/utils/display-text";
+    } from "#lib/utils/orders.ts";
+    import { normalizeStoreName } from "#lib/utils/display-text.ts";
     import { ReceiptTextIcon } from "@lucide/svelte";
-    import { contentReveal } from "$lib/utils/transitions";
+    import { contentReveal } from "#lib/utils/transitions.ts";
 
     type OrderFilter = "all" | "active" | "delivered" | "cancelled";
 

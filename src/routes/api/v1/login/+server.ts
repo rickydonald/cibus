@@ -3,13 +3,13 @@ import {
     setEatRightSessionCookie,
     verifyEatRightAccessToken,
     type EatRightSession,
-} from "$lib/server/eatright";
-import { EatRightAuthConfigurationError } from "$lib/server/eatright-jwt";
-import { foodcourtApiRequest, FoodcourtApiError } from "$lib/server/foodcourt-api";
+} from "#lib/server/eatright.ts";
+import { EatRightAuthConfigurationError } from "#lib/server/eatright-jwt.ts";
+import { foodcourtApiRequest, FoodcourtApiError } from "#lib/server/foodcourt-api.ts";
 import {
     DEFAULT_RATE_LIMIT_WINDOW_MS,
     enforceRateLimits,
-} from "$lib/server/rate-limit";
+} from "#lib/server/rate-limit.ts";
 
 export const POST: RequestHandler = async (event) => {
     const { request, cookies } = event;

@@ -46,11 +46,11 @@ test("legacy Apple and Android install icons have valid dimensions", async () =>
 
 test("the service worker uses SvelteKit's versioned asset list", async () => {
 	const source = await readFile(
-		new URL("../src/service-worker.ts", import.meta.url),
+		new URL("../src/service-worker/index.ts", import.meta.url),
 		"utf8",
 	);
 
-	assert.match(source, /from "\$service-worker"/);
+	assert.match(source, /from "\$app\/manifest"/);
 	assert.doesNotMatch(source, /__WB_MANIFEST|from "workbox-/);
 	assert.match(source, /url\.origin !== self\.location\.origin/);
 });

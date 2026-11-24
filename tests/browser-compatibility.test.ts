@@ -13,7 +13,7 @@ test("cart navigation does not require Object.groupBy", async () => {
 
 test("client and worker code avoid post-ES2018 runtime requirements", async () => {
 	const sources = await Promise.all([
-		readFile(new URL("../src/service-worker.ts", import.meta.url), "utf8"),
+		readFile(new URL("../src/service-worker/index.ts", import.meta.url), "utf8"),
 		readFile(new URL("../src/lib/checkout-id.ts", import.meta.url), "utf8"),
 		readFile(new URL("../src/lib/utils/display-text.ts", import.meta.url), "utf8"),
 		readFile(

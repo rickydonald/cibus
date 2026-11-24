@@ -1,5 +1,5 @@
-import { browser } from "$app/environment";
-import { availableItemQuantity } from "$lib/cart-quantity";
+import { browser } from "$app/env";
+import { availableItemQuantity } from "#lib/cart-quantity.ts";
 
 export type CartItem = {
   id: number;

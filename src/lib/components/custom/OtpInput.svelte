@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { normalizePasswordResetOtp } from "$lib/password-reset";
+    import { normalizePasswordResetOtp } from "#lib/password-reset.ts";
 
     let { id, value = $bindable(""), disabled = false }: {
         id: string;

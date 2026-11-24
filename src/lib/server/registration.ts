@@ -1,4 +1,4 @@
-import { officialApiUrl } from "$lib/server/foodcourt-api";
+import { officialApiUrl } from "#lib/server/foodcourt-api.ts";
 
 export const REGISTRATION_SESSION_COOKIE = "CibusRegistrationSession";
 const REGISTRATION_API_TIMEOUT_MS = 20_000;

@@ -1,4 +1,4 @@
-import { env } from "$env/dynamic/private";
+import * as env from "$app/env/private";
 
 const FOODCOURT_API_TIMEOUT_MS = 15_000;
 
@@ -51,9 +51,10 @@ export async function foodcourtApiRequest<T>(
         accessToken?: string;
         method?: "GET" | "POST";
         body?: URLSearchParams;
+        headers?: Record<string, string>;
     } = {},
 ): Promise<T> {
-    const headers = new Headers({ Accept: "application/json" });
+    const headers = new Headers({ ...options.headers, Accept: "application/json" });
     if (options.accessToken) {
         headers.set("Authorization", `Bearer ${options.accessToken}`);
     }

@@ -10,22 +10,22 @@
         cacheEatRightProfile,
         getCachedEatRightProfile,
         type CachedEatRightProfile,
-    } from "$lib/client/eatright-profile";
+    } from "#lib/client/eatright-profile.ts";
     import { onMount } from "svelte";
     import {
         fetchEatRight,
         redirectIfEatRightConnectRequired,
-    } from "$lib/utils/eatright-client";
+    } from "#lib/utils/eatright-client.ts";
     import { toast } from "svelte-sonner";
-    import Spinner from "$lib/components/custom/Spinner.svelte";
+    import Spinner from "#lib/components/custom/Spinner.svelte";
     import { goto } from "$app/navigation";
     import {
         clearPendingPayment,
         getPendingPayment,
         setPendingPayment,
         type PendingPayment,
-    } from "$lib/client/pending-payment";
-    import { isValidRechargeAmount, isWalletRefund } from "$lib/wallet";
+    } from "#lib/client/pending-payment.ts";
+    import { isValidRechargeAmount, isWalletRefund } from "#lib/wallet.ts";
 
     type WalletTransaction = {
         date: string;
@@ -460,17 +460,14 @@
             <h2 class="section-label pl-4">Add Money</h2>
 
             <div class="card mt-2 rounded-[22px] p-5">
-                <div class="flex items-center justify-between px-1">
+                <!-- <div class="flex items-center justify-between px-1">
                     <label
                         for="money_input"
                         class="text-xs font-semibold text-ink-muted"
                     >
                         Enter amount
                     </label>
-                    <span class="text-[11px] font-medium text-ink-faint">
-                        Whole rupees
-                    </span>
-                </div>
+                </div> -->
 
                 <label
                     for="money_input"
@@ -578,7 +575,7 @@
 
         <!-- Recent activity -->
         <section class="mt-6">
-            <h2 class="section-label pl-4">Recent Activity</h2>
+            <h2 class="section-label pl-4">Wallet Transactions</h2>
 
             {#if isLoading}
                 <div class="card mt-2 overflow-hidden rounded-[22px]">

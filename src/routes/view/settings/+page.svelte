@@ -14,23 +14,23 @@
         MessageSquareTextIcon,
         UserIcon,
     } from "@lucide/svelte";
-    import MenuList from "$lib/components/custom/MenuList.svelte";
-    import MenuRow from "$lib/components/custom/MenuRow.svelte";
-    import InstallSheet from "$lib/components/custom/InstallSheet.svelte";
-    import PasskeySheet from "$lib/components/custom/PasskeySheet.svelte";
-    import { install } from "$lib/client/install.svelte";
+    import MenuList from "#lib/components/custom/MenuList.svelte";
+    import MenuRow from "#lib/components/custom/MenuRow.svelte";
+    import InstallSheet from "#lib/components/custom/InstallSheet.svelte";
+    import PasskeySheet from "#lib/components/custom/PasskeySheet.svelte";
+    import { install } from "#lib/client/install.svelte.ts";
     import { toast } from "svelte-sonner";
     import {
         clearCachedEatRightProfile,
         getCachedEatRightProfile,
         type CachedEatRightProfile,
-    } from "$lib/client/eatright-profile";
-    import { clearPendingPayment } from "$lib/client/pending-payment";
-    import { clearPendingOrderCheckout } from "$lib/client/pending-order-checkout";
-    import { cart } from "$lib/stores/cart.svelte";
+    } from "#lib/client/eatright-profile.ts";
+    import { clearPendingPayment } from "#lib/client/pending-payment.ts";
+    import { clearPendingOrderCheckout } from "#lib/client/pending-order-checkout.ts";
+    import { cart } from "#lib/stores/cart.svelte";
     import { goto } from "$app/navigation";
-    import { normalizePersonName } from "$lib/utils/person-name";
-    import { isGuestUserId } from "$lib/password-reset";
+    import { normalizePersonName } from "#lib/utils/person-name.ts";
+    import { isGuestUserId } from "#lib/password-reset.ts";
     import { Sheet } from "@ricky-donald/hades";
 
     let profile = $state<CachedEatRightProfile | null>(null);

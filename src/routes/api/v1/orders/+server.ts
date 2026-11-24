@@ -2,9 +2,9 @@ import { json } from "@sveltejs/kit";
 import {
   foodcourtAuthErrorResponse,
   resolveEatRightSessionFromEvent,
-} from "$lib/server/eatright";
-import { foodcourtApiRequest, FoodcourtApiError } from "$lib/server/foodcourt-api";
-import { DEV_MODE } from "$lib/server/dev";
+} from "#lib/server/eatright.ts";
+import { foodcourtApiRequest, FoodcourtApiError } from "#lib/server/foodcourt-api.ts";
+import { DEV_MODE } from "#lib/server/dev.ts";
 
 function normalizeOrders(payload: unknown) {
   if (Array.isArray(payload)) return payload;

@@ -1,6 +1,6 @@
 <script lang="ts">
-    import { cart } from "$lib/stores/cart.svelte";
-    import { availableItemQuantity } from "$lib/cart-quantity";
+    import { cart } from "#lib/stores/cart.svelte";
+    import { availableItemQuantity } from "#lib/cart-quantity.ts";
     import Fuse from "fuse.js";
     import { onMount } from "svelte";
     import {
@@ -10,17 +10,17 @@
         MinusIcon,
         XCloseIcon,
     } from "@untitled-theme/icons-svelte";
-    import FloatingCartBar from "$lib/components/custom/FloatingCartBar.svelte";
-    import Spinner from "$lib/components/custom/Spinner.svelte";
+    import FloatingCartBar from "#lib/components/custom/FloatingCartBar.svelte";
+    import Spinner from "#lib/components/custom/Spinner.svelte";
     import {
         fetchEatRight,
         redirectIfEatRightConnectRequired,
-    } from "$lib/utils/eatright-client";
+    } from "#lib/utils/eatright-client.ts";
     import {
         normalizeMenuItemName,
         normalizeMenuCategory,
         normalizeStoreName,
-    } from "$lib/utils/display-text";
+    } from "#lib/utils/display-text.ts";
 
     type Outlet = {
         id: number;

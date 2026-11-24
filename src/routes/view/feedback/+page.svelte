@@ -1,8 +1,8 @@
 <script lang="ts">
     import { onMount } from "svelte";
-    import MainContainer from "$lib/components/ui/MainContainer.svelte";
-    import ContentWrapper from "$lib/components/ui/ContentWrapper.svelte";
-    import StarRating from "$lib/components/custom/StarRating.svelte";
+    import MainContainer from "#lib/components/ui/MainContainer.svelte";
+    import ContentWrapper from "#lib/components/ui/ContentWrapper.svelte";
+    import StarRating from "#lib/components/custom/StarRating.svelte";
     import {
         BugIcon,
         CheckIcon,
@@ -17,13 +17,13 @@
         RefreshCw01Icon,
         XCloseIcon,
     } from "@untitled-theme/icons-svelte";
-    import helpers from "$lib/helpers";
-    import { normalizeStoreName } from "$lib/utils/display-text";
-    import { contentReveal } from "$lib/utils/transitions";
+    import helpers from "#lib/helpers.ts";
+    import { normalizeStoreName } from "#lib/utils/display-text.ts";
+    import { contentReveal } from "#lib/utils/transitions.ts";
     import {
         fetchEatRight,
         redirectIfEatRightConnectRequired,
-    } from "$lib/utils/eatright-client";
+    } from "#lib/utils/eatright-client.ts";
 
     type Outlet = {
         id: number;

@@ -1,4 +1,4 @@
-import { browser } from "$app/environment";
+import { browser } from "$app/env";
 
 const DISMISS_KEY = "eatright:install-dismissed";
 const SEEN_KEY = "eatright:install-seen";

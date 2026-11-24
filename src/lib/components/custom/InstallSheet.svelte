@@ -8,7 +8,7 @@
         SquarePlusIcon,
         ZapIcon,
     } from "@lucide/svelte";
-    import { install } from "$lib/client/install.svelte";
+    import { install } from "#lib/client/install.svelte.ts";
 
     let { open = $bindable(false) }: { open?: boolean } = $props();
 

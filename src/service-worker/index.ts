@@ -1,8 +1,8 @@
 /// <reference lib="webworker" />
 
-import { build, files, version } from "$service-worker";
-
-declare const self: ServiceWorkerGlobalScope;
+import { assets, immutable } from "$app/manifest";
+import { version } from "$app/env";
+import { self } from "$app/service-worker";
 
 const CACHE_PREFIX = "eatright-static";
 const CURRENT_CACHE = `${CACHE_PREFIX}-${version}`;
@@ -17,7 +17,11 @@ const LEGACY_CACHES = new Set([
 // API responses, and third-party resources deliberately stay on the network so
 // authenticated data can never be replayed from a shared cache.
 const cacheableUrls = new Set(
-	[...build, ...files].map((path) => new URL(path, self.location.origin).href),
+	[
+		...immutable,
+		// Launch images are OS-only and should not inflate the runtime cache.
+		...assets.filter(({ path }) => !path.startsWith("splash/") && !path.endsWith(".DS_Store")),
+	].map(({ path }) => new URL(path, `${self.location.origin}/`).href),
 );
 
 self.addEventListener("message", (event) => {
@@ -76,10 +80,12 @@ async function serveStaticAsset(event: FetchEvent): Promise<Response> {
 
 	const response = await fetch(event.request);
 	if (response.ok && response.type === "basic") {
+		// Clone now: once `response` is handed to respondWith its body is consumed.
+		const copy = response.clone();
 		event.waitUntil(
 			caches
 				.open(CURRENT_CACHE)
-				.then((cache) => cache.put(event.request, response.clone()))
+				.then((cache) => cache.put(event.request, copy))
 				.catch(() => undefined),
 		);
 	}

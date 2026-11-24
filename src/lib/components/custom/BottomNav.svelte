@@ -5,6 +5,7 @@
         ReceiptTextIcon,
         WalletIcon,
         HouseIcon,
+        SettingsIcon,
     } from "@lucide/svelte";
 
     const tabs = [

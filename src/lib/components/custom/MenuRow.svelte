@@ -1,7 +1,7 @@
 <script lang="ts">
     import type { Snippet } from "svelte";
     import { ChevronRightIcon } from "@lucide/svelte";
-    import Spinner from "$lib/components/custom/Spinner.svelte";
+    import Spinner from "#lib/components/custom/Spinner.svelte";
     import type { PasscodeIcon } from "@untitled-theme/icons-svelte";
 
     interface Props {

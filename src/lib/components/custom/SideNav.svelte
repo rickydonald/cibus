@@ -1,7 +1,7 @@
 <script lang="ts">
     import { page } from "$app/state";
-    import { cart } from "$lib/store/cart.svelte";
-    import { getCachedEatRightProfile } from "$lib/client/eatright-profile";
+    import { cart } from "#lib/store/cart.svelte.ts";
+    import { getCachedEatRightProfile } from "#lib/client/eatright-profile.ts";
     import { onMount, tick } from "svelte";
     import { slide } from "svelte/transition";
     import {
@@ -13,7 +13,7 @@
         House,
         ArrowRightIcon,
     } from "@lucide/svelte";
-    import LoyolaCollegeLogo from "$lib/assets/logos/loyola-logo.webp";
+    import LoyolaCollegeLogo from "#lib/assets/logos/loyola-logo.webp";
 
     const tabs = [
         {

@@ -2,9 +2,9 @@ import { json } from "@sveltejs/kit";
 import {
   foodcourtAuthErrorResponse,
   resolveEatRightSessionFromEvent,
-} from "$lib/server/eatright";
-import { getAccountSummary, getMenuItems, type MenuItem } from "$lib/server/eatright-data";
-import { DEV_MODE } from "$lib/server/dev";
+} from "#lib/server/eatright.ts";
+import { getAccountSummary, getMenuItems, type MenuItem } from "#lib/server/eatright-data.ts";
+import { DEV_MODE } from "#lib/server/dev.ts";
 
 type SearchResult = MenuItem & {
   shopno: number;

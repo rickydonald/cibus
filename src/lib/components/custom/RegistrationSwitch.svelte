@@ -1,8 +1,8 @@
 <script lang="ts">
-    let { value = "student", onChange } = $props<{
+    let { value = "student", onChange }: {
         value?: "student" | "staff" | "guest";
         onChange?: (value: "student" | "staff" | "guest") => void;
-    }>();
+    } = $props();
 
     const options = [
         { key: "student", label: "Student" },

@@ -6,15 +6,15 @@
 </script>
 
 <script lang="ts">
-    import LoyolaCollegeLogo from "$lib/assets/logos/loyola-logo.webp";
-    import { browser } from "$app/environment";
+    import LoyolaCollegeLogo from "#lib/assets/logos/loyola-logo.webp";
+    import { browser } from "$app/env";
     import { onNavigate } from "$app/navigation";
     import type { Snippet } from "svelte";
 
-    let { children, footer } = $props<{
+    let { children, footer }: {
         children: Snippet;
         footer?: Snippet;
-    }>();
+    } = $props();
 
     const animateEntrance = browser ? !entranceShown : true;
     if (browser) entranceShown = true;

@@ -2,12 +2,12 @@ import { json, type RequestHandler } from "@sveltejs/kit";
 import {
     foodcourtApiRequest,
     FoodcourtApiError,
-} from "$lib/server/foodcourt-api";
+} from "#lib/server/foodcourt-api.ts";
 import {
     clearEatRightSessionCookie,
     foodcourtAuthErrorResponse,
     resolveEatRightSessionFromEvent,
-} from "$lib/server/eatright";
+} from "#lib/server/eatright.ts";
 
 const noStore = { "Cache-Control": "no-store" };
 
