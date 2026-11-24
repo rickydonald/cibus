@@ -318,7 +318,7 @@
                                     {/if}
                                 </p>
                                 <p
-                                    class="shrink-0 text-xs font-medium tabular-nums text-ink-faint"
+                                    class="shrink-0 text-xs font-medium font-mono tabular-nums text-ink-faint"
                                 >
                                     {comment.length}/{MAX_COMMENT}
                                 </p>

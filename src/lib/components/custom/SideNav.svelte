@@ -176,7 +176,7 @@
                 <span class="flex-1">Cart</span>
                 {#if cart.totalItems > 0}
                     <span
-                        class="rounded-circle bg-primary px-2 py-0.5 text-[11px] font-bold tabular-nums text-white"
+                        class="rounded-circle bg-primary px-2 py-0.5 text-[11px] font-bold font-mono tabular-nums text-white"
                     >
                         {cart.totalItems}
                     </span>
@@ -201,7 +201,7 @@
                         </span>
                     </span>
                     <span
-                        class="flex shrink-0 items-center gap-1.5 text-sm font-bold tabular-nums"
+                        class="flex shrink-0 items-center gap-1.5 text-sm font-bold font-mono tabular-nums"
                     >
                         ₹{cart.totalAmount}
                         <ArrowRightIcon

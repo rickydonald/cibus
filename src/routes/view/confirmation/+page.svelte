@@ -760,7 +760,7 @@
                                                     Code hides in
                                                 </p>
                                                 <p
-                                                    class={`mt-0.5 font-geist-mono text-[20px] font-bold leading-none tracking-tight tabular-nums ${isPreviewEnding ? "text-warning" : "text-gray-700"}`}
+                                                    class={`mt-0.5 font-geist-mono text-[20px] font-bold leading-none tabular-nums ${isPreviewEnding ? "text-warning" : "text-gray-700"}`}
                                                     aria-label={`${previewCountdown} remaining`}
                                                 >
                                                     {previewCountdown}
@@ -822,7 +822,7 @@
                                                 >
                                             </div>
                                             <p
-                                                class="mt-0.5 pl-6 text-[11px] font-medium text-ink-faint tabular-nums"
+                                                class="mt-0.5 pl-6 text-[11px] font-medium text-ink-faint font-mono tabular-nums"
                                             >
                                                 ₹{Number(item.price).toFixed(2)}
                                                 each
@@ -912,7 +912,7 @@
                         <span class="text-sm font-semibold text-ink-muted">
                             Total across {chargedOrders.length} counters
                         </span>
-                        <span class="text-lg font-bold text-ink tabular-nums">
+                        <span class="text-lg font-bold text-ink font-mono tabular-nums">
                             ₹{splitPrice(totalPaid).main}.<span
                                 class="text-sm font-normal text-ink-muted"
                                 >{splitPrice(totalPaid).decimal}</span

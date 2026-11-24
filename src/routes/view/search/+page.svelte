@@ -4,7 +4,7 @@
     import Fuse from "fuse.js";
     import { onMount } from "svelte";
     import {
-        ArrowLeftIcon,
+        ChevronRightIcon,
         SearchMdIcon,
         PlusIcon,
         MinusIcon,
@@ -12,6 +12,7 @@
     } from "@untitled-theme/icons-svelte";
     import FloatingCartBar from "#lib/components/custom/FloatingCartBar.svelte";
     import Spinner from "#lib/components/custom/Spinner.svelte";
+    import helpers from "#lib/helpers.ts";
     import {
         fetchEatRight,
         redirectIfEatRightConnectRequired,
@@ -46,9 +47,17 @@
         displayOutlet: string;
     };
 
+    type ResultGroup = {
+        outletid: number;
+        shopno: number;
+        displayOutlet: string;
+        items: DisplaySearchItem[];
+    };
+
     let query = $state("");
     let searchInput: HTMLInputElement;
     let allItems = $state<SearchItem[]>([]);
+    let openOutlets = $state<Outlet[]>([]);
     let isLoading = $state(true);
     let loadError = $state<string | null>(null);
 
@@ -71,7 +80,7 @@
                 return;
             }
 
-            const openOutlets = (
+            openOutlets = (
                 Array.isArray(outletsData) ? (outletsData as Outlet[]) : []
             ).filter((outlet) => !outlet.isClosed);
 
@@ -106,6 +115,11 @@
     }
 
     onMount(() => {
+        // Opened from the Home search bar: take over focus (and the open keyboard).
+        if (new URLSearchParams(location.search).has("focus")) {
+            searchInput?.focus();
+        }
+        document.getElementById("search-focus-proxy")?.remove();
         loadAllItems();
     });
 
@@ -145,6 +159,37 @@
 
         return searchIndex.search(q, { limit: 30 }).map(({ item }) => item);
     });
+
+    // Counters appear in the order of their best-ranked dish.
+    const groupedResults = $derived.by(() => {
+        const groups = new Map<number, ResultGroup>();
+        for (const item of results) {
+            let group = groups.get(item.outletid);
+            if (!group) {
+                group = {
+                    outletid: item.outletid,
+                    shopno: item.shopno,
+                    displayOutlet: item.displayOutlet,
+                    items: [],
+                };
+                groups.set(item.outletid, group);
+            }
+            group.items.push(item);
+        }
+        return [...groups.values()];
+    });
+
+    // shortcut: highlights only an exact substring; fuzzy-only matches show unhighlighted.
+    function highlightParts(text: string) {
+        const q = query.trim();
+        const start = q ? text.toLowerCase().indexOf(q.toLowerCase()) : -1;
+        if (start < 0) return { before: text, match: "", after: "" };
+        return {
+            before: text.slice(0, start),
+            match: text.slice(start, start + q.length),
+            after: text.slice(start + q.length),
+        };
+    }
 
     function itemLimit(item: SearchItem) {
         return availableItemQuantity(item.available_qty);
@@ -186,17 +231,19 @@
 
 <div class="min-h-screen text-ink antialiased">
     <!-- Search Input -->
-    <div class="mx-auto max-w-lg px-4 pt-5 lg:max-w-4xl">
-        <div
-            class="flex items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3 shadow-card transition-all focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15"
+    <div class="mx-auto max-w-lg px-5 pt-5 lg:max-w-4xl">
+        <label
+            class="flex h-13 items-center gap-2.5 rounded-circle border-[1.5px] border-line bg-surface pl-4.5 pr-2 shadow-card transition-all focus-within:border-primary focus-within:ring-4 focus-within:ring-primary-soft"
         >
-            <SearchMdIcon class="h-5 w-5 shrink-0 text-ink-faint" />
+            <SearchMdIcon class="h-[18px] w-[18px] shrink-0 text-ink-muted" />
+            <span class="sr-only">Search dishes or counters</span>
 
             <input
                 bind:this={searchInput}
                 bind:value={query}
-                placeholder="Search food across all outlets..."
-                class="w-full bg-transparent text-sm font-medium outline-none placeholder:text-ink-faint"
+                type="search"
+                placeholder="Search dishes or counters"
+                class="min-w-0 flex-1 bg-transparent text-base font-medium outline-none placeholder:text-ink-faint [&::-webkit-search-cancel-button]:hidden"
             />
 
             {#if isLoading}
@@ -207,139 +254,159 @@
                 <button
                     type="button"
                     onclick={clearSearch}
-                    class="flex h-5 w-5 p-1 shrink-0 items-center justify-center rounded-full bg-line/70 text-ink-muted transition-colors hover:bg-line hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                    class="grid h-9 w-9 shrink-0 place-items-center rounded-circle bg-canvas text-ink-muted transition-colors hover:bg-line hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                     aria-label="Clear search"
                     title="Clear search"
                 >
-                    <XCloseIcon class="h-6 w-6" />
+                    <XCloseIcon class="h-4 w-4" stroke-width="2.5" />
                 </button>
             {/if}
-        </div>
+        </label>
     </div>
 
     <!-- Results -->
     <div
-        class="mx-auto max-w-lg px-4 pt-4 lg:max-w-4xl"
+        class="mx-auto max-w-lg px-5 pt-4 lg:max-w-4xl"
         class:pb-cart-float={cart.totalItems > 0}
     >
         {#if results.length > 0}
-            <div
-                class="overflow-hidden rounded-lg border border-line bg-surface shadow-[0_1px_2px_rgba(28,25,23,0.025)] lg:grid lg:grid-cols-2"
-            >
-                {#each results as item, index (`${item.outletid}-${item.id}`)}
-                    {@const cartItem = cartEntry(item)}
-                    {@const lowStock = item.available_qty <= 5}
+            <p class="text-[13px] font-semibold text-ink-muted">
+                {results.length}
+                {results.length === 1 ? "dish" : "dishes"} from {groupedResults.length}
+                {groupedResults.length === 1 ? "counter" : "counters"}
+            </p>
 
-                    <article
-                        class={`relative flex min-h-28 items-center gap-4 px-4 py-4 ${
-                            index > 0 ? "border-t border-line/70" : ""
-                        } ${
-                            index % 2 === 1
-                                ? "lg:border-l lg:border-line/70"
-                                : ""
-                        } ${
-                            index === 1
-                                ? "lg:border-t-0"
-                                : index > 1
-                                  ? "lg:border-t lg:border-line/70"
-                                  : ""
-                        }`}
+            <div class="mt-3 grid gap-3 lg:grid-cols-2 lg:items-start">
+                {#each groupedResults as group (group.outletid)}
+                    <section
+                        class="overflow-hidden rounded-[22px] border border-line bg-surface shadow-card"
+                        aria-label={group.displayOutlet}
                     >
-                        <div class="min-w-0 flex-1">
-                            <h3
-                                class="text-[15px] font-semibold leading-snug text-ink"
-                            >
-                                {item.displayName}
-                            </h3>
-
-                            <p
-                                class="mt-1 truncate text-[10px] font-semibold text-ink-faint"
-                            >
-                                {item.displayOutlet}
-                                <span class="px-1 text-line-strong">·</span>
-                                {item.displayCategory}
-                            </p>
-
-                            <div
-                                class="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1"
-                            >
-                                <span
-                                    class="text-[15px] font-bold tabular-nums text-ink"
-                                >
-                                    ₹{formatPrice(item.amount)}
-                                </span>
-                                <span
-                                    class={`flex items-center gap-1.5 text-[10px] font-semibold ${
-                                        lowStock
-                                            ? "text-warning"
-                                            : "text-ink-faint"
-                                    }`}
-                                >
-                                    <span
-                                        class={`h-1.5 w-1.5 shrink-0 rounded-circle ${
-                                            lowStock
-                                                ? "bg-warning"
-                                                : "bg-success"
-                                        }`}
-                                    ></span>
-                                    {lowStock
-                                        ? `Only ${item.available_qty} left`
-                                        : "Available"}
-                                </span>
-                            </div>
-                        </div>
-
-                        <div
-                            class="flex h-10 w-28 shrink-0 items-center justify-end"
+                        <header
+                            class="flex items-center gap-3 border-b border-line bg-canvas px-4 py-3"
                         >
-                            {#if cartItem}
-                                <div
-                                    class="grid h-10 w-28 grid-cols-[2.5rem_2rem_2.5rem] items-center overflow-hidden rounded-lg bg-primary text-white shadow-sm"
+                            <div
+                                class="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-primary-soft"
+                            >
+                                <img
+                                    src={helpers.mapStoreIcon(
+                                        String(group.shopno),
+                                    )}
+                                    alt=""
+                                    class="h-[22px] w-[22px] object-contain"
+                                />
+                            </div>
+                            <div class="min-w-0">
+                                <h2
+                                    class="truncate text-[15px] font-bold text-ink"
                                 >
+                                    {group.displayOutlet}
+                                </h2>
+                                <p class="text-xs font-medium text-ink-faint">
+                                    Counter {group.shopno}
+                                </p>
+                            </div>
+                        </header>
+
+                        {#each group.items as item, index (item.id)}
+                            {@const cartItem = cartEntry(item)}
+                            {@const lowStock = item.available_qty <= 5}
+                            {@const name = highlightParts(item.displayName)}
+
+                            <article
+                                class="flex items-center gap-3 py-3.5 pl-4 pr-3.5"
+                                class:border-t={index > 0}
+                                class:border-line={index > 0}
+                            >
+                                <div class="min-w-0 flex-1">
+                                    <h3
+                                        class="text-[15px] font-semibold leading-snug text-ink"
+                                    >
+                                        {name.before}<span
+                                            class="font-bold text-primary-ink"
+                                            >{name.match}</span
+                                        >{name.after}
+                                    </h3>
+                                    <p
+                                        class="mt-0.5 truncate text-xs font-medium text-ink-faint"
+                                    >
+                                        {item.displayCategory}
+                                    </p>
+                                    <div
+                                        class="mt-1.5 flex flex-wrap items-baseline gap-x-2.5"
+                                    >
+                                        <span
+                                            class="font-mono text-lg font-semibold tabular-nums text-ink"
+                                        >
+                                            ₹{formatPrice(item.amount)}
+                                        </span>
+                                        {#if lowStock}
+                                            <span
+                                                class="text-xs font-semibold text-warning"
+                                            >
+                                                Only {item.available_qty} left
+                                            </span>
+                                        {/if}
+                                    </div>
+                                </div>
+
+                                {#if cartItem}
+                                    <div
+                                        class="flex h-10 shrink-0 items-center rounded-circle bg-primary text-white"
+                                    >
+                                        <button
+                                            type="button"
+                                            class="grid h-10 w-10 place-items-center rounded-circle transition-colors active:bg-white/15"
+                                            onclick={() =>
+                                                cart.remove(
+                                                    item.id,
+                                                    item.outletid,
+                                                )}
+                                            aria-label={`Remove one ${item.displayName}`}
+                                        >
+                                            <MinusIcon
+                                                class="h-3.5 w-3.5"
+                                                stroke-width="3"
+                                            />
+                                        </button>
+
+                                        <span
+                                            class="w-6 text-center text-[15px] font-bold font-mono tabular-nums"
+                                        >
+                                            {cartItem.qty}
+                                        </span>
+
+                                        <button
+                                            type="button"
+                                            class="grid h-10 w-10 place-items-center rounded-circle transition-colors active:bg-white/15 disabled:opacity-30"
+                                            onclick={() => addItem(item)}
+                                            disabled={cartItem.qty >=
+                                                itemLimit(item)}
+                                            aria-label={`Add one ${item.displayName}`}
+                                        >
+                                            <PlusIcon
+                                                class="h-3.5 w-3.5"
+                                                stroke-width="3"
+                                            />
+                                        </button>
+                                    </div>
+                                {:else}
                                     <button
                                         type="button"
-                                        class="grid h-10 place-items-center text-white transition-colors active:bg-white/15"
-                                        onclick={() =>
-                                            cart.remove(item.id, item.outletid)}
-                                        aria-label={`Remove one ${item.displayName}`}
-                                    >
-                                        <MinusIcon
-                                            class="h-3.5 w-3.5"
-                                            stroke-width="3"
-                                        />
-                                    </button>
-
-                                    <span
-                                        class="text-center text-sm font-bold tabular-nums"
-                                    >
-                                        {cartItem.qty}
-                                    </span>
-
-                                    <button
-                                        type="button"
-                                        class="grid h-10 place-items-center text-white transition-colors active:bg-white/15 disabled:opacity-30"
                                         onclick={() => addItem(item)}
-                                        disabled={cartItem.qty >= itemLimit(item)}
-                                        aria-label={`Add one ${item.displayName}`}
+                                        class="flex h-10 w-[104px] shrink-0 items-center justify-center gap-1.5 rounded-circle border border-line-strong bg-surface text-sm font-bold text-primary-ink transition-[background-color,color,transform] hover:bg-primary-soft active:scale-95"
+                                        aria-label={`Add ${item.displayName} to cart`}
                                     >
                                         <PlusIcon
                                             class="h-3.5 w-3.5"
                                             stroke-width="3"
                                         />
+                                        Add
                                     </button>
-                                </div>
-                            {:else}
-                                <button
-                                    type="button"
-                                    onclick={() => addItem(item)}
-                                    class="h-10 w-24 rounded-lg border border-primary/25 bg-primary-soft text-xs font-bold text-primary-ink transition-[background-color,color,transform] hover:bg-primary hover:text-white active:scale-95"
-                                    aria-label={`Add ${item.displayName} to cart`}
-                                >
-                                    Add
-                                </button>
-                            {/if}
-                        </div>
-                    </article>
+                                {/if}
+                            </article>
+                        {/each}
+                    </section>
                 {/each}
             </div>
         {:else if loadError}
@@ -355,32 +422,85 @@
                 </button>
             </div>
         {:else if query.trim().length >= 2 && !isLoading}
-            <div
-                class="flex flex-col items-center justify-center pt-20 text-center"
-            >
-                <p class="text-sm text-ink-muted">No items found</p>
-                <p class="mt-1 text-xs text-ink-faint">
-                    Try a different search term
+            <div class="flex flex-col items-center pt-10 text-center">
+                <div
+                    class="grid h-14 w-14 place-items-center rounded-circle border border-line bg-surface text-ink-muted"
+                >
+                    <SearchMdIcon class="h-6 w-6" />
+                </div>
+                <h2
+                    class="mt-4 font-display text-2xl font-semibold tracking-[-0.01em] text-ink"
+                >
+                    No dishes match “{query.trim()}”
+                </h2>
+                <p class="mt-1.5 max-w-70 text-sm leading-relaxed text-ink-muted">
+                    Check the spelling, or try a counter name.
                 </p>
             </div>
         {:else}
-            <div
-                class="flex flex-col items-center justify-center pt-20 text-center"
+            <h2
+                class="mt-3 text-xs font-bold uppercase tracking-[0.08em] text-ink-muted"
             >
+                Search a counter
+            </h2>
+
+            {#if isLoading}
                 <div
-                    class="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary-soft border border-primary/10 text-primary-ink mb-3"
+                    class="mt-3 overflow-hidden rounded-[20px] border border-line bg-surface"
                 >
-                    <SearchMdIcon class="h-5 w-5" />
+                    {#each Array(4) as _, index}
+                        <div
+                            class="flex h-15 items-center gap-3 px-3.5"
+                            class:border-t={index > 0}
+                            class:border-line={index > 0}
+                        >
+                            <div
+                                class="h-9 w-9 animate-pulse rounded-[10px] bg-canvas"
+                            ></div>
+                            <div
+                                class="h-4 w-1/2 animate-pulse rounded-md bg-canvas"
+                            ></div>
+                        </div>
+                    {/each}
                 </div>
-                <p class="text-sm font-semibold text-ink-muted">
-                    Search food across all outlets
+            {:else if openOutlets.length > 0}
+                <div
+                    class="mt-3 overflow-hidden rounded-[20px] border border-line bg-surface"
+                >
+                    {#each openOutlets as outlet, index (outlet.id)}
+                        <a
+                            href={`/view/order/${outlet.id}/${outlet.shopNo}`}
+                            class="flex h-15 items-center gap-3 px-3.5 text-ink transition-colors hover:bg-canvas"
+                            class:border-t={index > 0}
+                            class:border-line={index > 0}
+                        >
+                            <div
+                                class="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-primary-soft"
+                            >
+                                <img
+                                    src={helpers.mapStoreIcon(
+                                        String(outlet.shopNo),
+                                    )}
+                                    alt=""
+                                    class="h-[22px] w-[22px] object-contain"
+                                />
+                            </div>
+                            <span
+                                class="min-w-0 flex-1 truncate text-[15px] font-semibold"
+                            >
+                                {normalizeStoreName(outlet.name)}
+                            </span>
+                            <ChevronRightIcon
+                                class="h-[18px] w-[18px] shrink-0 text-ink-faint"
+                            />
+                        </a>
+                    {/each}
+                </div>
+            {:else}
+                <p class="mt-3 text-sm text-ink-muted">
+                    All counters are closed right now.
                 </p>
-                <p class="mt-1 text-xs text-ink-faint">
-                    {isLoading
-                        ? "Loading menus…"
-                        : "Type at least 2 characters to start"}
-                </p>
-            </div>
+            {/if}
         {/if}
     </div>
 

@@ -1,38 +1,6 @@
 @import 'tailwindcss';
 @plugin "tailwindcss-corner-shape/presets/squircle";
 
-@font-face {
-    font-family: "Paper Mono";
-    src: url("/fonts/paper-mono/paper-mono-regular.woff2") format("woff2");
-    font-style: normal;
-    font-weight: 400;
-    font-display: swap;
-}
-
-@font-face {
-    font-family: "Paper Mono";
-    src: url("/fonts/paper-mono/paper-mono-medium.woff2") format("woff2");
-    font-style: normal;
-    font-weight: 500;
-    font-display: swap;
-}
-
-@font-face {
-    font-family: "Paper Mono";
-    src: url("/fonts/paper-mono/paper-mono-semibold.woff2") format("woff2");
-    font-style: normal;
-    font-weight: 600;
-    font-display: swap;
-}
-
-@font-face {
-    font-family: "Paper Mono";
-    src: url("/fonts/paper-mono/paper-mono-bold.woff2") format("woff2");
-    font-style: normal;
-    font-weight: 700;
-    font-display: swap;
-}
-
 :root {
     --safe-area-inset-top: env(safe-area-inset-top, 0px);
     --safe-area-inset-bottom: env(safe-area-inset-bottom, 0px);
@@ -119,8 +87,8 @@
 }
 
 @theme inline {
-    --font-geist-mono: "Paper Mono", ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
-    --font-mono: "Paper Mono", ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    --font-geist-mono: "Geist Mono", ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    --font-mono: "Geist Mono", ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
 }
 
 /*
@@ -191,7 +159,7 @@
         @apply mt-0.5 block truncate text-xs font-medium text-ink-muted;
     }
     .menu-row-value {
-        @apply shrink-0 text-sm font-medium tabular-nums text-ink-faint;
+        @apply shrink-0 text-sm font-medium font-mono tabular-nums text-ink-faint;
     }
     .menu-row-chevron {
         @apply shrink-0 text-ink-faint transition-transform duration-200 group-hover:translate-x-0.5;

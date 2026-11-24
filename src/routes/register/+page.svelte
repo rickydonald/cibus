@@ -248,7 +248,7 @@
                         minlength="10"
                         maxlength="10"
                         required
-                        class="auth-input pl-13 tabular-nums"
+                        class="auth-input pl-13 font-mono tabular-nums"
                     />
                 </div>
             </div>

@@ -357,7 +357,7 @@
 
                                     <div class="shrink-0 text-right">
                                         <p
-                                            class="text-sm font-bold tabular-nums text-ink"
+                                            class="text-sm font-bold font-mono tabular-nums text-ink"
                                         >
                                             ₹{price.main}<span
                                                 class="font-normal text-ink-muted"

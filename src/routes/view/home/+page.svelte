@@ -19,9 +19,12 @@
 
     import FloatingCartBar from "#lib/components/custom/FloatingCartBar.svelte";
     import Spinner from "#lib/components/custom/Spinner.svelte";
-    import { Plus, Settings } from "@lucide/svelte";
+    import { Plus, Search, Settings } from "@lucide/svelte";
     import helpers from "#lib/helpers.ts";
-    import { greetingName } from "#lib/utils/person-name.ts";
+    import {
+        greetingName,
+        normalizePersonName,
+    } from "#lib/utils/person-name.ts";
     import { normalizeStoreName } from "#lib/utils/display-text.ts";
 
     type Outlet = {
@@ -91,6 +94,21 @@
         getAccountDetails();
     });
 
+    // iOS opens the keyboard only for focus() inside the tap, so focus a hidden
+    // input now; the search page moves focus to its real field and removes this.
+    function openSearch(event: MouseEvent) {
+        event.preventDefault();
+        const proxy = document.createElement("input");
+        proxy.id = "search-focus-proxy";
+        proxy.setAttribute("aria-hidden", "true");
+        proxy.tabIndex = -1;
+        proxy.style.cssText =
+            "position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;font-size:16px;";
+        document.body.appendChild(proxy);
+        proxy.focus();
+        goto("/view/search?focus=1");
+    }
+
     async function handleNavigation(outletId: number, shopNo: number) {
         if (navigatingOutletId !== null) return;
         navigatingOutletId = outletId;
@@ -121,6 +139,20 @@
     const profile = $derived(cachedProfile);
     const walletOwnerName = $derived.by(() => {
         return greetingName(profile?.name, true);
+    });
+
+    // First + last initials for the avatar ("Ricky Donald" -> "RD").
+    const profileInitials = $derived.by(() => {
+        const words = normalizePersonName(profile?.name, {
+            casing: "title",
+            part: "full",
+        })
+            .split(/\s+/)
+            .filter(Boolean);
+        if (words.length === 0) return "";
+        const first = words[0][0];
+        const last = words.length > 1 ? words[words.length - 1][0] : "";
+        return (first + last).toUpperCase();
     });
 
     // Check the current account belongs to student
@@ -154,44 +186,53 @@
     <div class="safe-top-offset antialiased">
         <div class="min-h-screen w-full">
             <ContentWrapper>
-                <!-- Greeting Header -->
-                <div
-                    class="flex items-center justify-between px-5 pt-1 max-w-md mx-auto lg:max-w-2xl"
-                >
-                    <!-- Home Header -->
-                    <div class="min-w-0">
-                        <h1
-                            class="text-xl font-bold tracking-tight text-ink truncate"
-                        >
-                            {#if walletOwnerName}
-                                {returnGreet()}, {walletOwnerName}
-                            {:else}
-                                Welcome
-                            {/if}
-                        </h1>
-                        <p class="text-xs font-medium text-ink-muted mt-0.5">
-                            What are you eating today?
-                        </p>
-                    </div>
-                    <a
-                        href="/view/settings"
-                        aria-label="Open Account Settings"
-                        class="icon-btn"
-                    >
-                        <Settings
-                            width="22"
-                            height="22"
-                            class="text-ink-muted"
-                        />
-                    </a>
-                </div>
-
-                <!-- Wallet Hero Card -->
-                <div class="mt-5 px-5 max-w-md mx-auto lg:max-w-2xl">
+                <!-- Greeting + Wallet Card -->
+                <div class="pt-1 px-5 max-w-md mx-auto lg:max-w-2xl">
                     <div
-                        class="relative overflow-hidden rounded-3xl bg-primary px-5 py-4 text-white shadow-card"
+                        style:corner-shape="round"
+                        class="relative overflow-hidden rounded-3xl bg-primary bg-[linear-gradient(140deg,rgba(255,255,255,0.18),rgba(255,255,255,0.04)_35%,rgba(255,255,255,0)_55%),linear-gradient(320deg,rgba(120,26,4,0.30),rgba(120,26,4,0)_50%)] py-4 pl-4.5 pr-4 text-white shadow-card"
                     >
-                        <div class="flex items-center justify-between gap-3">
+                        <!-- Account row: opens settings -->
+                        <a
+                            href="/view/settings"
+                            aria-label="Open Account Settings"
+                            class="flex items-center gap-3 text-white"
+                        >
+                            <span
+                                class="grid h-[42px] w-[42px] shrink-0 place-items-center rounded-circle border-[1.5px] border-white/55 bg-[rgba(110,22,4,0.32)] text-sm font-bold tracking-[0.04em]"
+                                aria-hidden="true"
+                            >
+                                {profileInitials}
+                            </span>
+                            <span class="min-w-0 flex-1">
+                                {#if walletOwnerName}
+                                    <span
+                                        class="block text-xs font-semibold leading-snug"
+                                    >
+                                        {returnGreet()},
+                                    </span>
+                                    <h1
+                                        class="truncate text-[17px] font-bold leading-tight tracking-[-0.01em]"
+                                    >
+                                        {walletOwnerName}
+                                    </h1>
+                                {:else}
+                                    <h1
+                                        class="truncate text-[17px] font-bold leading-tight tracking-[-0.01em]"
+                                    >
+                                        Welcome
+                                    </h1>
+                                {/if}
+                            </span>
+                            <span class="flex shrink-0 items-center gap-1.5">
+                                <Settings size="18" aria-hidden="true" />
+                                <ChevronRightIcon class="h-[18px] w-[18px]" />
+                            </span>
+                        </a>
+
+                        <div class="my-4 h-px bg-white/20"></div>
+
+                        <div class="flex items-end justify-between gap-3">
                             <div class="min-w-0">
                                 <p class="text-xs font-semibold">
                                     Wallet balance
@@ -199,7 +240,7 @@
                                 <div class="mt-0.5 h-10 flex items-center">
                                     {#if accountDetails}
                                         <h2
-                                            class="truncate font-display text-[2rem] font-semibold leading-none tabular-nums"
+                                            class="truncate font-mono text-[30px] font-medium leading-none tabular-nums"
                                         >
                                             ₹{getBalanceMajor(
                                                 accountDetails?.walletBalance,
@@ -228,129 +269,129 @@
                     </div>
                 </div>
 
+                <!-- Search shortcut: opens the Search tab -->
+                <div class="mt-3 px-5 max-w-md mx-auto lg:max-w-2xl">
+                    <a
+                        href="/view/search?focus=1"
+                        onclick={openSearch}
+                        class="flex h-12 items-center gap-2.5 rounded-circle border border-line bg-surface px-4 text-sm font-medium text-ink-faint transition-[border-color,transform] hover:border-line-strong active:scale-[0.99]"
+                    >
+                        <Search size="18" class="shrink-0 text-ink-muted" />
+                        Search dishes or counters
+                    </a>
+                </div>
+
                 <!-- Section Subheader -->
-                <div class="mt-8 px-6 max-w-md mx-auto lg:max-w-2xl">
-                    <h2 class="text-xl font-bold tracking-tight text-ink">
-                        Food Counters
+                <div class="mt-6 px-5 max-w-md mx-auto lg:max-w-2xl">
+                    <h2
+                        class="pl-[17px] text-xs font-bold uppercase tracking-[0.08em] text-ink-muted"
+                    >
+                        Food counters
                     </h2>
                 </div>
 
-                <!-- Outlets Card -->
+                <!-- Outlets list: one card, numbered rows -->
                 <div
-                    class="mt-3 grid grid-cols-1 gap-3 px-5 max-w-md mx-auto lg:max-w-2xl lg:grid-cols-2"
+                    class="mt-2.5 px-5 max-w-md mx-auto lg:max-w-2xl"
                     class:pb-cart-float={hasFloatingCart && !hasCurrentOrder}
                     class:pb-current-order-float={hasCurrentOrder &&
                         !hasFloatingCart}
                     class:pb-cart-order-float={hasFloatingCart &&
                         hasCurrentOrder}
                 >
-                    {#if accountDetails}
-                        {#each sortedOutlets as outlet (outlet.id)}
-                            {@const isNavigating =
-                                navigatingOutletId === outlet.id}
-                            <button
-                                onclick={() =>
-                                    handleNavigation(outlet.id, outlet.shopNo)}
-                                disabled={outlet.isClosed ||
-                                    navigatingOutletId !== null}
-                                aria-busy={isNavigating}
-                                class="group card p-4 text-left transition-all hover:border-line-strong active:scale-[0.99] disabled:cursor-not-allowed"
-                                class:opacity-75={outlet.isClosed ||
-                                    (navigatingOutletId !== null &&
-                                        !isNavigating)}
-                                class:border-primary={isNavigating}
-                            >
-                                <div
-                                    class="flex items-center justify-between gap-3"
+                    <div
+                        style:corner-shape="round"
+                        class="overflow-hidden rounded-3xl border border-line bg-surface"
+                    >
+                        {#if accountDetails}
+                            {#each sortedOutlets as outlet, index (outlet.id)}
+                                {@const isNavigating =
+                                    navigatingOutletId === outlet.id}
+                                <button
+                                    onclick={() =>
+                                        handleNavigation(
+                                            outlet.id,
+                                            outlet.shopNo,
+                                        )}
+                                    disabled={outlet.isClosed ||
+                                        navigatingOutletId !== null}
+                                    aria-busy={isNavigating}
+                                    class="group flex min-h-[68px] w-full items-center gap-3 py-3 pl-4 pr-3.5 text-left transition-colors hover:bg-canvas active:bg-canvas disabled:cursor-not-allowed disabled:hover:bg-transparent"
+                                    class:border-t={index > 0}
+                                    class:border-line={index > 0}
+                                    class:opacity-60={navigatingOutletId !==
+                                        null && !isNavigating}
                                 >
                                     <div
-                                        class="flex items-center gap-3.5 min-w-0"
+                                        style:corner-shape="round"
+                                        class={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${
+                                            outlet.isClosed
+                                                ? "bg-canvas"
+                                                : "bg-primary-soft"
+                                        }`}
                                     >
-                                        <div
-                                            class="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-primary-soft border border-primary/10"
-                                        >
-                                            <img
-                                                src={helpers.mapStoreIcon(
-                                                    String(outlet.shopNo),
-                                                )}
-                                                alt={normalizeStoreName(
-                                                    outlet.name,
-                                                )}
-                                                class="h-8 w-8 object-contain"
-                                            />
-                                        </div>
-
-                                        <div class="min-w-0">
-                                            <h3
-                                                class="truncate text-base font-semibold tracking-tight text-ink"
-                                            >
-                                                {normalizeStoreName(
-                                                    outlet.name,
-                                                )}
-                                            </h3>
-                                            <p
-                                                class="text-xs text-ink-faint font-medium mt-0.5"
-                                            >
-                                                Counter {outlet.shopNo}
-                                            </p>
-                                        </div>
+                                        <img
+                                            src={helpers.mapStoreIcon(
+                                                String(outlet.shopNo),
+                                            )}
+                                            alt=""
+                                            class="h-7 w-7 object-contain"
+                                            class:grayscale={outlet.isClosed}
+                                            class:opacity-60={outlet.isClosed}
+                                        />
                                     </div>
 
-                                    <div>
-                                        {#if isNavigating}
-                                            <div
-                                                class="flex h-7 w-7 items-center justify-center rounded-circle bg-primary-soft border border-primary/10 text-primary-ink"
+                                    <div class="min-w-0 flex-1">
+                                        <h3
+                                            class={`truncate text-[15px] font-semibold ${
+                                                outlet.isClosed
+                                                    ? "text-ink-muted"
+                                                    : "text-ink"
+                                            }`}
+                                        >
+                                            {normalizeStoreName(outlet.name)}
+                                        </h3>
+                                        {#if outlet.isClosed}
+                                            <p
+                                                class="mt-0.5 text-xs font-semibold text-ink-faint"
                                             >
-                                                <Spinner size={16} />
-                                            </div>
-                                        {:else if outlet.isClosed}
-                                            <div
-                                                class="flex items-center gap-1 rounded-circle bg-danger-soft border border-danger/10 px-4 py-1"
-                                            >
-                                                <span
-                                                    class="text-sm font-semibold text-danger"
-                                                    >Closed</span
-                                                >
-                                            </div>
-                                        {:else}
-                                            <div
-                                                class="flex h-7 w-7 items-center justify-center rounded-circle bg-canvas border border-line group-hover:bg-primary-soft transition-colors"
-                                            >
-                                                <ChevronRightIcon
-                                                    class="h-4 w-4 text-ink-faint transition-transform group-hover:translate-x-0.5 group-hover:text-primary-ink"
-                                                />
-                                            </div>
+                                                Closed
+                                            </p>
                                         {/if}
                                     </div>
-                                </div>
-                            </button>
-                        {/each}
-                    {:else}
-                        {#each Array(4) as _}
-                            <div class="card p-4">
-                                <div class="flex items-center justify-between">
+
+                                    {#if isNavigating}
+                                        <Spinner
+                                            size={18}
+                                            class="shrink-0 text-primary-ink"
+                                        />
+                                    {:else if !outlet.isClosed}
+                                        <ChevronRightIcon
+                                            class="h-[18px] w-[18px] shrink-0 text-ink-faint transition-transform group-hover:translate-x-0.5"
+                                        />
+                                    {/if}
+                                </button>
+                            {/each}
+                        {:else}
+                            {#each Array(4) as _, index}
+                                <div
+                                    class="flex min-h-[68px] items-center gap-3 py-3 pl-4 pr-3.5"
+                                    class:border-t={index > 0}
+                                    class:border-line={index > 0}
+                                >
                                     <div
-                                        class="flex items-center gap-3.5 w-full"
-                                    >
-                                        <div
-                                            class="h-12 w-12 animate-pulse rounded-xl bg-canvas"
-                                        ></div>
-                                        <div class="flex-1 space-y-2">
-                                            <div
-                                                class="h-4 w-1/2 animate-pulse rounded-md bg-canvas"
-                                            ></div>
-                                            <div
-                                                class="h-3 w-1/4 animate-pulse rounded-md bg-canvas"
-                                            ></div>
-                                        </div>
-                                    </div>
-                                    <div
-                                        class="h-6 w-6 animate-pulse rounded-circle bg-canvas"
+                                        style:corner-shape="round"
+                                        class="h-11 w-11 animate-pulse rounded-xl bg-canvas"
                                     ></div>
+                                    <div class="flex-1">
+                                        <div
+                                            class="h-4 w-1/2 animate-pulse rounded-md bg-canvas"
+                                        ></div>
+                                    </div>
                                 </div>
-                            </div>
-                        {/each}
-                    {/if}
+                            {/each}
+                        {/if}
+                    </div>
                 </div>
             </ContentWrapper>
         </div>

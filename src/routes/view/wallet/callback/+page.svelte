@@ -165,7 +165,7 @@
                 Continuing automatically…
             </p>
             {#if balance}
-                <p class="mt-3 text-sm font-semibold tabular-nums">
+                <p class="mt-3 text-sm font-semibold font-mono tabular-nums">
                     New balance: ₹{balance}
                 </p>
             {/if}

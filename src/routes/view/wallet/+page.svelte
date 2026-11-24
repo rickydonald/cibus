@@ -385,8 +385,16 @@
             setTimeout(() => isRechargeInputFocused?.focus(), 500)
         }
     }
+    function getShortAmount() {
+        const params = new URLSearchParams(window.location.search);
+        const shortAmount = params.get("shortAmount");
+        if (shortAmount) {
+            amount = atob(shortAmount);
+        }
+    }
     onMount(() => {
         shouldRechargeInputFocus();
+        getShortAmount();
     });
 </script>
 
@@ -417,12 +425,12 @@
                         class="mt-3 h-13 w-44 animate-pulse rounded-2xl bg-white/10"
                     ></div>
                 {:else}
-                    <div class="mt-3 flex items-baseline tabular-nums">
+                    <div class="mt-3 flex items-baseline font-mono tabular-nums">
                         <span class="mr-1.5 text-2xl font-medium text-white/50"
                             >₹</span
                         >
                         <h1
-                            class="text-[52px] font-bold leading-none tracking-tight"
+                            class="text-[52px] font-medium leading-none"
                         >
                             {formatMain(displayBalance.main)}
                         </h1>
@@ -446,7 +454,7 @@
                             class="h-1 w-1 shrink-0 rounded-circle bg-white/30"
                         ></span>
                         <span
-                            class="shrink-0 text-xs font-medium text-white/55 tabular-nums tracking-widest"
+                            class="shrink-0 text-xs font-medium text-white/55 font-mono tabular-nums tracking-widest"
                         >
                             {profile.userid}
                         </span>
@@ -482,7 +490,7 @@
                         value={amount}
                         oninput={handleAmountInput}
                         disabled={isPaymentLocked}
-                        class="w-full bg-transparent text-2xl font-bold tracking-tight text-ink outline-none tabular-nums placeholder:text-ink-faint/50 disabled:opacity-50"
+                        class="w-full bg-transparent text-2xl font-bold text-ink outline-none font-mono tabular-nums placeholder:text-ink-faint/50 disabled:opacity-50"
                         placeholder="0"
                         bind:this={isRechargeInputFocused}
                     />
@@ -639,12 +647,12 @@
 
                             <div class="shrink-0 text-right">
                                 <p
-                                    class={`text-sm tabular-nums ${visual.amount}`}
+                                    class={`text-sm font-mono tabular-nums ${visual.amount}`}
                                 >
                                     {visual.sign}₹{parsedAmount.main}.{parsedAmount.decimal}
                                 </p>
                                 <p
-                                    class="mt-0.5 text-[10px] font-medium tabular-nums text-ink-faint"
+                                    class="mt-0.5 text-[10px] font-medium font-mono tabular-nums text-ink-faint"
                                 >
                                     Bal ₹{parsedBalance.main}.{parsedBalance.decimal}
                                 </p>

@@ -13,11 +13,13 @@
         PlusIcon,
         Trash01Icon,
         ChevronRightIcon,
+        ArrowRightIcon,
     } from "@untitled-theme/icons-svelte";
     import Spinner from "#lib/components/custom/Spinner.svelte";
     import { cart, type CartItem } from "#lib/stores/cart.svelte";
     import { availableItemQuantity } from "#lib/cart-quantity.ts";
     import { onMount } from "svelte";
+    import type { Attachment } from "svelte/attachments";
     import helpers from "#lib/helpers.ts";
     import { fly, fade } from "svelte/transition";
     import { flip } from "svelte/animate";
@@ -122,9 +124,9 @@
             }
 
             walletBalance = Number(data.walletBalance ?? 0);
-            const outlets = (Array.isArray(data.outlets)
-                ? data.outlets
-                : []) as unknown[];
+            const outlets = (
+                Array.isArray(data.outlets) ? data.outlets : []
+            ) as unknown[];
             const nextClosedOutletIds = new Set<number>();
             for (const outlet of outlets) {
                 if (
@@ -291,6 +293,36 @@
         }
     }
 
+    function gotoWalletWithShortAmount() {
+        if (hasInsufficientBalance) {
+            goto(`/view/wallet?shortAmount=${btoa(String(rechargeShortfall))}`);
+        }
+    }
+
+    // Touch + mouse instead of pointer events: iOS 12 has no PointerEvent.
+    function longpress(handler: () => void, ms = 500): Attachment<HTMLElement> {
+        return (node) => {
+            let timer: ReturnType<typeof setTimeout> | undefined;
+            const start = () => {
+                clearTimeout(timer);
+                timer = setTimeout(handler, ms);
+            };
+            const cancel = () => clearTimeout(timer);
+            const noMenu = (event: Event) => event.preventDefault();
+            const starts = ["touchstart", "mousedown"];
+            const cancels = ["touchend", "touchmove", "touchcancel", "mouseup", "mouseleave"];
+
+            for (const type of starts) node.addEventListener(type, start, { passive: true });
+            for (const type of cancels) node.addEventListener(type, cancel, { passive: true });
+            node.addEventListener("contextmenu", noMenu);
+            return () => {
+                cancel();
+                for (const type of starts) node.removeEventListener(type, start);
+                for (const type of cancels) node.removeEventListener(type, cancel);
+                node.removeEventListener("contextmenu", noMenu);
+            };
+        };
+    }
 </script>
 
 <div class="min-h-screen text-ink antialiased">
@@ -300,7 +332,7 @@
             class="safe-top-offset flex items-center gap-3 px-5 py-4 max-w-md mx-auto lg:max-w-lg"
         >
             <button
-                onclick={() => goto('/view/home')}
+                onclick={() => goto("/view/home")}
                 class="icon-btn"
                 aria-label="Go back"
             >
@@ -314,7 +346,9 @@
                         Nothing added yet
                     {:else}
                         {cart.totalItems}
-                        {cart.totalItems === 1 ? "item" : "items"}{#if counterCount > 1}
+                        {cart.totalItems === 1
+                            ? "item"
+                            : "items"}{#if counterCount > 1}
                             · {counterCount} counters{/if}
                     {/if}
                 </p>
@@ -338,7 +372,7 @@
                             <WalletIcon class="h-3.5 w-3.5 text-primary-ink" />
                         </span>
                         <span
-                            class="text-sm font-semibold text-ink tabular-nums"
+                            class="text-sm font-semibold text-ink font-mono tabular-nums"
                         >
                             ₹{formatAmount(walletBalance)}
                         </span>
@@ -376,7 +410,9 @@
                 <h2 class="text-lg font-semibold tracking-tight text-ink">
                     Your cart is empty
                 </h2>
-                <p class="mt-1.5 max-w-xs text-sm text-ink-muted leading-relaxed">
+                <p
+                    class="mt-1.5 max-w-xs text-sm text-ink-muted leading-relaxed"
+                >
                     Browse the available food counters to fill your tray.
                 </p>
                 <a
@@ -472,7 +508,7 @@
                                             {item.itemname}
                                         </h3>
                                         <p
-                                            class="mt-1 text-xs text-ink-faint font-medium tabular-nums"
+                                            class="mt-1 text-xs text-ink-faint font-medium font-mono tabular-nums"
                                         >
                                             ₹{item.amount} each
                                         </p>
@@ -509,7 +545,7 @@
                                         </button>
 
                                         <span
-                                            class="w-6 text-center text-sm font-bold text-ink tabular-nums"
+                                            class="w-6 text-center text-sm font-bold text-ink font-mono tabular-nums"
                                         >
                                             {item.qty}
                                         </span>
@@ -538,7 +574,7 @@
                                     </div>
 
                                     <div
-                                        class="w-16 shrink-0 text-right text-[15px] font-bold text-ink tabular-nums"
+                                        class="w-16 shrink-0 text-right text-[15px] font-bold text-ink font-mono tabular-nums"
                                     >
                                         ₹{item.amount * item.qty}
                                     </div>
@@ -554,43 +590,50 @@
     <!-- Order Bar Summary Footer -->
     {#if cart.items.length > 0}
         <div
-            class="fixed bottom-0 left-0 right-0 z-40 border-t border-line bg-surface/95 backdrop-blur-xl shadow-[0_-8px_24px_rgba(28,25,23,0.06)] lg:left-68"
+            class="pointer-events-none fixed bottom-0 left-0 right-0 z-40 lg:left-68"
             style="padding-right: var(--safe-area-inset-right); padding-bottom: var(--safe-area-inset-bottom); padding-left: var(--safe-area-inset-left);"
         >
-            <div class="mx-auto max-w-md px-5 pt-4 pb-8 lg:max-w-lg">
-                <div class="flex items-center justify-between gap-4">
-                    <div class="shrink-0">
-                        <p
-                            class="text-[10px] font-bold uppercase tracking-[0.16em] text-ink-faint"
+            <!-- Floating pill: the wrapper lets taps through to the list; only the button catches them. -->
+            <div class="mx-auto max-w-md px-4 pb-5 lg:max-w-lg">
+                <button
+                    class={`pointer-events-auto flex h-14 w-full items-center justify-between gap-3 rounded-circle pl-6 pr-5.5 text-base font-bold transition-[background-color,opacity,transform] duration-150 active:scale-[0.97] disabled:pointer-events-none ${
+                        checkoutAvailabilityMessage
+                            ? "border border-line-strong bg-canvas text-ink-muted shadow-[0_10px_24px_-12px_rgba(28,25,23,0.25)]"
+                            : "bg-primary text-white shadow-[0_14px_32px_-10px_rgba(225,50,14,0.55),0_2px_6px_rgba(28,25,23,0.12)] hover:bg-primary-strong disabled:opacity-60"
+                    }`}
+                    onclick={openOrderConfirmation}
+                    disabled={isPlacingOrder ||
+                        isWalletLoading ||
+                        checkoutAvailabilityMessage !== ""}
+                >
+                    {#if isPlacingOrder}
+                        <span
+                            class="flex w-full items-center justify-center gap-2"
                         >
-                            Total payable
-                        </p>
-                        <h3
-                            class="mt-0.5 text-2xl font-bold tracking-tight text-ink tabular-nums"
-                        >
-                            ₹{cart.totalAmount}
-                        </h3>
-                    </div>
-
-                    <button
-                        class="btn-primary flex-1 rounded-circle py-3.5 text-sm shadow-md shadow-primary/20"
-                        onclick={openOrderConfirmation}
-                        disabled={isPlacingOrder ||
-                            isWalletLoading ||
-                            checkoutAvailabilityMessage !== ""}
-                    >
-                        {#if isPlacingOrder}
-                            Placing Order...
-                        {:else if areAllStoresClosed}
-                            Stores closed
-                        {:else if checkoutAvailabilityMessage}
+                            <Spinner size={18} />
+                            Placing order…
+                        </span>
+                    {:else if areAllStoresClosed}
+                        <span class="w-full text-center">Stores closed</span>
+                    {:else if checkoutAvailabilityMessage}
+                        <span class="w-full text-center">
                             Remove closed items
-                        {:else}
-                            Review Payment
-                            <ChevronRightIcon class="h-4 w-4" />
-                        {/if}
-                    </button>
-                </div>
+                        </span>
+                    {:else}
+                        <span>Review payment</span>
+                        <span class="flex items-center gap-2.5">
+                            <span
+                                class="font-mono text-xl font-semibold tabular-nums"
+                            >
+                                ₹{cart.totalAmount}
+                            </span>
+                            <ArrowRightIcon
+                                class="h-[18px] w-[18px]"
+                                stroke-width="2.5"
+                            />
+                        </span>
+                    {/if}
+                </button>
             </div>
         </div>
     {/if}
@@ -661,15 +704,23 @@
                                     ? "Amount Short"
                                     : "Order total"}
                             </p>
-                            <p
-                                class="mt-1 text-[42px] font-semibold font-mono leading-none text-ink tabular-nums"
+                            <button
+                                class="select-none [-webkit-touch-callout:none]"
+                                {@attach longpress(gotoWalletWithShortAmount)}
+                                onclick={(event) => {
+                                    if (event.detail === 0) gotoWalletWithShortAmount();
+                                }}
                             >
-                                ₹{formatAmount(
-                                    hasInsufficientBalance
-                                        ? rechargeShortfall
-                                        : cart.totalAmount,
-                                )}
-                            </p>
+                                <p
+                                    class="mt-1 text-[42px] font-semibold font-mono leading-none text-ink tabular-nums"
+                                >
+                                    ₹{formatAmount(
+                                        hasInsufficientBalance
+                                            ? rechargeShortfall
+                                            : cart.totalAmount,
+                                    )}
+                                </p>
+                            </button>
                         </div>
 
                         <div class="border-t border-line bg-surface px-5 py-4">
@@ -682,7 +733,7 @@
                                         >Wallet balance</span
                                     >
                                     <span
-                                        class="font-mono text-sm font-semibold tracking-tight text-ink tabular-nums"
+                                        class="font-mono text-sm font-semibold text-ink tabular-nums"
                                     >
                                         ₹{formatAmount(walletBalance)}
                                     </span>
@@ -695,7 +746,7 @@
                                         >Order total</span
                                     >
                                     <span
-                                        class="font-mono text-sm font-semibold tracking-tight text-ink tabular-nums"
+                                        class="font-mono text-sm font-semibold text-ink tabular-nums"
                                     >
                                         − ₹{formatAmount(cart.totalAmount)}
                                     </span>
@@ -709,7 +760,7 @@
                                             : "Balance left"}
                                     </span>
                                     <span
-                                        class="font-mono text-base font-semibold tracking-tight tabular-nums {hasInsufficientBalance
+                                        class="font-mono text-base font-semibold tabular-nums {hasInsufficientBalance
                                             ? 'text-warning'
                                             : 'text-success'}"
                                     >
@@ -750,13 +801,15 @@
                                 <Spinner />
                                 Placing order…
                             {:else}
-                               Place Order
+                                Place Order
                             {/if}
                         </button>
                     {/if}
 
                     <button
-                        class="{hasInsufficientBalance ? 'h-13 rounded-2xl border border-line' : 'mt-2 h-10'} w-full text-sm font-semibold text-ink-muted transition-colors hover:text-ink disabled:opacity-40"
+                        class="{hasInsufficientBalance
+                            ? 'h-13 rounded-2xl border border-line'
+                            : 'mt-2 h-10'} w-full text-sm font-semibold text-ink-muted transition-colors hover:text-ink disabled:opacity-40"
                         onclick={() => {
                             isConfirmOpen = false;
                         }}

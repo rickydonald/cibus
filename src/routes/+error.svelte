@@ -22,7 +22,7 @@
             <div aria-hidden="true" class="mx-auto grid h-14 w-14 place-items-center rounded-circle border border-primary/10 bg-primary-soft text-primary-ink">
                 <UtensilsCrossed size={24} strokeWidth={1.6} />
             </div>
-            <p class="mt-5 font-display text-[5rem] leading-none tracking-[-0.06em] text-primary-ink sm:text-[6rem]">
+            <p class="mt-5 font-mono text-[5rem] font-medium leading-none text-primary-ink sm:text-[6rem]">
                 <span class="sr-only">Error </span>{page.status}
             </p>
             <h1 id="error-title" class="mt-5 text-balance font-display text-[1.9rem] leading-[1.15] tracking-tight text-ink sm:text-[2.25rem]">{error.title}</h1>

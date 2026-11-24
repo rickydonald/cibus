@@ -1,7 +1,7 @@
 {
 	"name": "cibus",
 	"private": true,
-	"version": "0.0.1",
+	"version": "2.0.0",
 	"type": "module",
 	"imports": {
 		"#lib": "./src/lib",
@@ -40,6 +40,7 @@
 		"jose": "^6.2.18",
 		"jsbarcode": "^3.12.3",
 		"luxon": "^3.7.2",
+		"npm": "^12.2.3",
 		"svelte-sonner": "^1.2.3",
 		"tailwindcss-corner-shape": "^1.4.6"
 	}

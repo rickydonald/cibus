@@ -56,7 +56,7 @@
             {/each}
             {#if extraAvatars > 0}
                 <span
-                    class="grid h-9 w-9 place-items-center rounded-circle bg-white/20 text-[11px] font-bold tabular-nums ring-2 ring-primary backdrop-blur-sm"
+                    class="grid h-9 w-9 place-items-center rounded-circle bg-white/20 text-[11px] font-bold font-mono tabular-nums ring-2 ring-primary backdrop-blur-sm"
                 >
                     +{extraAvatars}
                 </span>
@@ -65,7 +65,7 @@
 
         <!-- total + count -->
         <span class="relative z-10 min-w-0 flex-1 leading-tight">
-            <span class="block text-[17px] font-mono font-bold tabular-nums tracking-[-0.020em]">
+            <span class="block text-[17px] font-mono font-bold tabular-nums">
                 ₹{cart.totalAmount}
             </span>
             <span class="block truncate text-[11px] font-medium text-white/60">
