@@ -208,3 +208,15 @@ export function greetingName(
         includeHonorifics,
     });
 }
+/** Avatar initials: first letters of the first two words of the full name. */
+export function personInitials(fullName: string | null | undefined): string {
+    return normalizePersonName(fullName, {
+        casing: "title",
+        part: "full",
+        includeHonorifics: true,
+    })
+        .split(/\s+/)
+        .slice(0, 2)
+        .map((part) => part.charAt(0).toUpperCase())
+        .join("");
+}

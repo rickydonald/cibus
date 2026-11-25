@@ -35,7 +35,7 @@
 >
     <a
         href="/view/cart"
-        class="cart-bar pointer-events-auto relative mx-auto flex h-[3.75rem] max-w-sm items-center gap-3 overflow-hidden rounded-[20px] bg-primary py-2 pl-2.5 pr-2 text-white transition-transform active:scale-[0.99]"
+        class="cart-bar pointer-events-auto relative mx-auto flex h-[3.75rem] max-w-sm items-center gap-3 overflow-hidden rounded-circle bg-primary py-2 pl-3 pr-2.5 text-white transition-transform active:scale-[0.99]"
         style="view-transition-name: floating-cart;"
         aria-label={`View cart, ${cart.totalItems} ${itemLabel}, ₹${cart.totalAmount}`}
     >

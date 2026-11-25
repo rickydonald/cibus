@@ -9,9 +9,8 @@
     import {
         CheckIcon,
         DownloadIcon,
+        EyeIcon,
         ReceiptTextIcon,
-        RefreshCwIcon,
-        TimerOffIcon,
     } from "@lucide/svelte";
     import { XCloseIcon } from "@untitled-theme/icons-svelte";
     import InstallSheet from "#lib/components/custom/InstallSheet.svelte";
@@ -24,14 +23,20 @@
         createVisibilityPoller,
         type VisibilityPoller,
     } from "#lib/utils/visibility-poller.ts";
-    import { normalizeStoreName } from "#lib/utils/display-text.ts";
+    import {
+        normalizeMenuItemName,
+        normalizeStoreName,
+    } from "#lib/utils/display-text.ts";
     import { contentReveal, slideDown } from "#lib/utils/transitions.ts";
     import {
         ORDER_TIME_ZONE,
         isActiveOrder,
         orderState,
         parseOrderDate,
+        pickupCode,
+        type OrderState,
     } from "#lib/utils/orders.ts";
+    import helpers from "#lib/helpers.ts";
 
     type OrderItem = {
         order_item_id: number;
@@ -69,7 +74,11 @@
     let orders = $state<OrderDetails[]>([]);
     let isLoading = $state(true);
     let error = $state("");
-    let copiedOrderNo = $state("");
+    // Outlet id -> counter number, for the counter icon and "Counter N".
+    // Optional: the receipt reads fine without it.
+    let shopNoByOutlet = $state(new Map<number, number>());
+    let pager = $state<HTMLElement>();
+    let activeIndex = $state(0);
     let isStatusRefreshing = $state(false);
     let lastStatusCheck = $state<Date | null>(null);
     let liveStatusUnavailable = $state(false);
@@ -89,23 +98,12 @@
         return arrivedFromCheckout ? step * 85 : 0;
     }
 
-    function pickupCode(orderNo: string) {
-        const match = orderNo.match(/(\d{3})$/);
-        return match?.[1] ?? orderNo.slice(-3);
-    }
-
     function isDelivered(order: OrderDetails) {
         return orderState(order) === "delivered";
     }
 
     function isCancelled(order: OrderDetails) {
         return orderState(order) === "cancelled";
-    }
-
-    // A cancelled order keeps its receipt for the record, but nothing on it
-    // is actionable any more — no pickup code, no live proof, no polling.
-    function isVoided(order: OrderDetails) {
-        return isCancelled(order) || isDelivered(order);
     }
 
     function formatOrderDate(value?: string | null) {
@@ -160,22 +158,70 @@
         (_, i) => `${i * 20 + 10},12 ${i * 20 + 20},0`,
     ).join(" ")}`;
 
-    function splitPrice(amount: number) {
-        const str = Number(amount).toFixed(2);
-        const [main, decimal] = str.split(".");
-        return { main, decimal };
+    function outletShopNo(order: OrderDetails) {
+        return shopNoByOutlet.get(Number(order.outletid)) ?? null;
     }
 
-    async function copyOrderNo(orderNo: string) {
+    function stateLabel(state: OrderState) {
+        if (state === "delivered") return "Collected";
+        if (state === "cancelled") return "Cancelled";
+        if (state === "payment-pending") return "Payment pending";
+        return "Preparing";
+    }
+
+    // Counters still to collect come first, so the receipt that opens is
+    // one the counter needs to see. Sorted once at load: a live status
+    // change must not reshuffle pages under the viewer's thumb.
+    function pickupFirst(list: OrderDetails[]) {
+        return [...list].sort(
+            (a, b) => Number(isActiveOrder(b)) - Number(isActiveOrder(a)),
+        );
+    }
+
+    function slideStep() {
+        const first = pager?.firstElementChild as HTMLElement | null;
+        if (!pager || !first) return 0;
+        return first.offsetWidth + parseFloat(getComputedStyle(pager).columnGap || "0");
+    }
+
+    function syncActiveReceipt() {
+        const step = slideStep();
+        if (!pager || step === 0) return;
+        activeIndex = Math.min(
+            orders.length - 1,
+            Math.max(0, Math.round(pager.scrollLeft / step)),
+        );
+    }
+
+    function goToReceipt(index: number) {
+        if (!pager) return;
+        activeIndex = index;
+        const reduceMotion = window.matchMedia(
+            "(prefers-reduced-motion: reduce)",
+        ).matches;
+        pager.scrollTo({
+            left: index * slideStep(),
+            behavior: reduceMotion ? "auto" : "smooth",
+        });
+    }
+
+    async function loadOutletShopNos() {
         try {
-            await navigator.clipboard.writeText(orderNo);
-            copiedOrderNo = orderNo;
-            toast.success("Order number copied");
-            setTimeout(() => {
-                if (copiedOrderNo === orderNo) copiedOrderNo = "";
-            }, 2000);
+            const response = await fetchEatRight("/api/v1/outlets");
+            if (!response.ok) return;
+            const data = await response.json();
+            if (!Array.isArray(data)) return;
+            shopNoByOutlet = new Map(
+                data
+                    .filter(
+                        (outlet) =>
+                            typeof outlet?.id === "number" &&
+                            typeof outlet?.shopNo === "number",
+                    )
+                    .map((outlet) => [outlet.id, outlet.shopNo]),
+            );
         } catch {
-            toast.error("Unable to copy order number");
+            // Icons and counter numbers are decoration; the receipt stands without them.
         }
     }
 
@@ -186,6 +232,8 @@
     const hasActiveOrders = $derived(orders.some(isActiveOrder));
 
     const anyCancelled = $derived(orders.some(isCancelled));
+    const isMultiOrder = $derived(orders.length > 1);
+    const preparingCount = $derived(orders.filter(isActiveOrder).length);
 
     // A cancelled counter was never charged, so it must not inflate the
     // combined total shown across a multi-counter checkout.
@@ -253,7 +301,7 @@
                 history.map((order) => [order.order_no, order]),
             );
 
-            orders = responses
+            orders = pickupFirst(responses
                 .reduce<OrderDetails[]>(
                     (allOrders, responseOrders) =>
                         allOrders.concat(responseOrders),
@@ -270,7 +318,8 @@
                         order_status:
                             order.order_status ?? listed?.order_status,
                     };
-                });
+                }));
+            activeIndex = 0;
             lastStatusCheck = new Date();
             liveStatusUnavailable = false;
         } catch (err) {
@@ -474,6 +523,7 @@
         }
 
         void loadOrderDetails();
+        void loadOutletShopNos();
         statusPoller = createVisibilityPoller({
             intervalMs: 30_000,
             shouldPoll: () => !isLoading && hasActiveOrders,
@@ -488,6 +538,78 @@
     });
 </script>
 
+{#snippet tornEdge(top: boolean)}
+    <svg
+        class={`block h-2.5 w-full text-surface ${top ? "-scale-y-100" : ""}`}
+        viewBox="0 0 480 12"
+        preserveAspectRatio="none"
+        aria-hidden="true"
+    >
+        <polygon points={teethPoints} fill="currentColor" />
+    </svg>
+{/snippet}
+
+<!-- Tear line with notches punched out of both edges. -->
+{#snippet perforation()}
+    <div class="relative flex h-[22px]" aria-hidden="true">
+        <span class="perf-cut-left -mr-px flex-1 bg-surface"></span>
+        <span class="perf-cut-right flex-1 bg-surface"></span>
+        <span
+            class="absolute inset-x-[18px] top-2.5 border-t-2 border-dashed border-line-strong"
+        ></span>
+    </div>
+{/snippet}
+
+{#snippet progressSteps(order: OrderDetails)}
+    {@const state = orderState(order)}
+    {@const reached = state === "payment-pending" ? 0 : state === "delivered" ? 3 : 1}
+    {@const steps = [reached === 0 ? "Paying" : "Paid", "Preparing", "Collected"]}
+    <ol class="mt-4 flex items-center gap-2" aria-label="Order progress">
+        {#each steps as step, i}
+            <li
+                class={`flex shrink-0 items-center gap-1.5 text-[11px] font-bold ${i < reached ? "text-ink" : i === reached ? "text-warning" : "text-ink-faint"}`}
+                aria-current={i === reached ? "step" : undefined}
+            >
+                {#if i < reached}
+                    <span
+                        class="grid h-4 w-4 place-items-center rounded-circle bg-ink text-white"
+                    >
+                        <CheckIcon size={10} strokeWidth={3.5} />
+                    </span>
+                {:else if i === reached}
+                    <span
+                        class="grid h-4 w-4 place-items-center rounded-circle bg-warning-soft ring-[1.5px] ring-warning"
+                    >
+                        <span class="h-1.5 w-1.5 rounded-circle bg-warning"></span>
+                    </span>
+                {:else}
+                    <span
+                        class="h-4 w-4 rounded-circle border-[1.5px] border-dashed border-line-strong"
+                    ></span>
+                {/if}
+                {step}
+            </li>
+            {#if i < steps.length - 1}
+                <li
+                    class={`min-w-2.5 flex-1 border-t-[1.5px] ${i < reached ? "border-solid border-ink" : "border-dotted border-line-strong"}`}
+                    aria-hidden="true"
+                ></li>
+            {/if}
+        {/each}
+    </ol>
+{/snippet}
+
+{#snippet counterMark(shopNo: number | null, name: string, onDark: boolean)}
+    {#if shopNo}
+        <img src={helpers.mapStoreIcon(String(shopNo))} alt="" class="h-5 w-5" />
+    {:else}
+        <span
+            class={`text-xs font-bold ${onDark ? "text-white" : "text-primary-ink"}`}
+            >{name.charAt(0)}</span
+        >
+    {/if}
+{/snippet}
+
 {#if isCelebrating && checkoutSummary}
     <OrderPlacedOverlay
         total={checkoutSummary.total}
@@ -498,7 +620,7 @@
     />
 {/if}
 
-<div class="min-h-screen text-ink antialiased">
+<div class="min-h-screen pt-[var(--safe-area-inset-top)] text-ink antialiased">
     <div class="px-4 pb-12 pt-4 max-w-md mx-auto">
         {#if isCelebrating}
             <!-- Held back so the receipt starts its drop as the veil lifts,
@@ -581,195 +703,289 @@
             </div>
         {:else}
             <div class="space-y-5 pt-2">
+                {#if isMultiOrder}
+                    <!-- One checkout across counters: each receipt is a page
+                         you swipe through, and the chips jump straight to one. -->
+                    <header in:slideDown={{ delay: dropDelay(0) }}>
+                        <h1
+                            class="text-[22px] font-extrabold tracking-[-0.015em] text-ink"
+                        >
+                            Your orders
+                        </h1>
+                        <p class="mt-0.5 text-xs font-semibold text-ink-muted">
+                            {orders.length} counters{preparingCount > 0
+                                ? ` · ${preparingCount} preparing`
+                                : ""} ·
+                            <span class="font-geist-mono text-ink tabular-nums"
+                                >₹{totalPaid.toFixed(2)}</span
+                            >
+                        </p>
+                        <div
+                            class="no-scrollbar -mx-4 mt-3 flex items-center gap-2 overflow-x-auto px-4 py-0.5"
+                            role="tablist"
+                            aria-label="Orders"
+                        >
+                            {#each orders as order, index (order.order_no)}
+                                {@const state = orderState(order)}
+                                {@const shopNo = outletShopNo(order)}
+                                {@const name = normalizeStoreName(
+                                    order.outlet_name,
+                                )}
+                                {#if index > 0 && !isActiveOrder(order) && isActiveOrder(orders[index - 1])}
+                                    <span
+                                        class="mx-0.5 h-6 w-px shrink-0 bg-line"
+                                        aria-hidden="true"
+                                    ></span>
+                                {/if}
+                                {#if index === activeIndex}
+                                    <button
+                                        type="button"
+                                        role="tab"
+                                        aria-selected="true"
+                                        class="flex h-11 shrink-0 items-center gap-2 rounded-circle border border-ink bg-ink py-0 pl-1.5 pr-3.5 text-left text-white"
+                                        onclick={() => goToReceipt(index)}
+                                    >
+                                        <span
+                                            class="grid h-8 w-8 place-items-center rounded-circle bg-white/15"
+                                        >
+                                            {@render counterMark(shopNo, name, true)}
+                                        </span>
+                                        <span>
+                                            <span
+                                                class="block text-[13px] font-bold leading-tight"
+                                                >{name}</span
+                                            >
+                                            <span
+                                                class="mt-px flex items-center gap-1.5 text-[11px] font-semibold text-white/70"
+                                            >
+                                                {#if state === "delivered"}
+                                                    <CheckIcon size={11} strokeWidth={3} />
+                                                {:else if state === "cancelled"}
+                                                    <XCloseIcon class="h-3 w-3" />
+                                                {:else}
+                                                    <span
+                                                        class="h-1.5 w-1.5 rounded-circle bg-[#ffc46b]"
+                                                    ></span>
+                                                {/if}
+                                                {stateLabel(state)}
+                                            </span>
+                                        </span>
+                                    </button>
+                                {:else}
+                                    <button
+                                        type="button"
+                                        role="tab"
+                                        aria-selected="false"
+                                        aria-label={`${name}, ${stateLabel(state)}`}
+                                        class="relative grid h-11 w-11 shrink-0 place-items-center rounded-circle border border-line bg-surface transition-transform active:scale-95"
+                                        onclick={() => goToReceipt(index)}
+                                    >
+                                        <span
+                                            class={isActiveOrder(order)
+                                                ? ""
+                                                : "opacity-50 grayscale"}
+                                        >
+                                            {@render counterMark(shopNo, name, false)}
+                                        </span>
+                                        <span
+                                            class={`absolute -bottom-px -right-px grid h-3.5 w-3.5 place-items-center rounded-circle ring-2 ring-canvas ${state === "delivered" ? "bg-ink text-white" : state === "cancelled" ? "bg-danger text-white" : "bg-warning-soft"}`}
+                                            aria-hidden="true"
+                                        >
+                                            {#if state === "delivered"}
+                                                <CheckIcon size={8} strokeWidth={4} />
+                                            {:else if state === "cancelled"}
+                                                <XCloseIcon class="h-2 w-2" />
+                                            {:else}
+                                                <span
+                                                    class="h-1.5 w-1.5 rounded-circle bg-warning"
+                                                ></span>
+                                            {/if}
+                                        </span>
+                                    </button>
+                                {/if}
+                            {/each}
+                        </div>
+                    </header>
+                {/if}
+
                 <!-- Receipts -->
-                {#each orders as order, index (order.order_no)}
-                    {@const cancelled = isCancelled(order)}
-                    <article
-                        class={`filter-[drop-shadow(0_1px_2px_rgb(28_25_23/0.05))_drop-shadow(0_14px_28px_rgb(28_25_23/0.10))] transition-opacity ${isVoided(order) ? "opacity-75 grayscale" : ""}`}
-                        in:slideDown={{ delay: dropDelay(index) }}
-                    >
-                        <div class="rounded-t-xl bg-surface px-6 pt-7 pb-6">
+                <div
+                    bind:this={pager}
+                    class={isMultiOrder
+                        ? "no-scrollbar relative -mx-4 -mb-3 flex snap-x snap-mandatory items-start gap-3 overflow-x-auto scroll-px-4 px-4 pb-8 pt-1"
+                        : ""}
+                    onscroll={syncActiveReceipt}
+                >
+                    {#each orders as order, index (order.order_no)}
+                        {@const cancelled = isCancelled(order)}
+                        {@const delivered = isDelivered(order)}
+                        {@const shopNo = outletShopNo(order)}
+                        {@const name = normalizeStoreName(order.outlet_name)}
+                        <article
+                            class={`filter-[drop-shadow(0_1px_1px_rgb(28_25_23/0.05))_drop-shadow(0_16px_26px_rgb(28_25_23/0.09))] transition-opacity ${isMultiOrder ? "w-[calc(100%-28px)] shrink-0 snap-start" : ""} ${cancelled ? "opacity-75 grayscale" : ""}`}
+                            aria-label={isMultiOrder
+                                ? `${name}, receipt ${index + 1} of ${orders.length}`
+                                : undefined}
+                            in:slideDown={{ delay: dropDelay(index + 1) }}
+                        >
+                            {@render tornEdge(true)}
                             <!-- Receipt header -->
-                            <header class="text-center">
+                            <header
+                                class="bg-surface px-[22px] pb-[18px] pt-5 text-center"
+                            >
+                                {#if shopNo}
+                                    <span
+                                        class="mb-2.5 inline-grid h-[46px] w-[46px] place-items-center rounded-circle border-[1.5px] border-dashed border-line-strong"
+                                    >
+                                        <img
+                                            src={helpers.mapStoreIcon(String(shopNo))}
+                                            alt=""
+                                            class="h-[26px] w-[26px]"
+                                        />
+                                    </span>
+                                {/if}
                                 <p
-                                    class="text-[10px] font-bold uppercase tracking-[0.24em] text-ink-faint"
+                                    class="text-[10px] font-bold uppercase tracking-[0.2em] text-ink-faint"
                                 >
                                     Eat Right · Campus Food Court
                                 </p>
                                 <h2
-                                    class="mt-1.5 text-lg font-bold tracking-tight text-ink"
+                                    class="mt-1.5 text-[21px] font-extrabold tracking-[-0.015em] text-ink"
                                 >
-                                    {normalizeStoreName(order.outlet_name)}
+                                    {name}
                                 </h2>
                                 <p
-                                    class="mt-1 font-geist-mono text-[11px] font-semibold text-ink-muted"
+                                    class="mt-[3px] font-geist-mono text-[11px] font-medium text-ink-muted"
                                 >
-                                    Ordered {formatOrderDate(order.created_on)}
+                                    {shopNo ? `Counter ${shopNo} · ` : ""}{formatOrderDate(
+                                        order.created_on,
+                                    )}
                                 </p>
                                 {#if cancelled}
                                     <span
-                                        class="mt-2 inline-flex items-center gap-1.5 rounded-circle bg-danger-soft px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-danger"
+                                        class="mt-3 inline-flex items-center gap-1.5 rounded-circle bg-danger-soft px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-danger"
                                     >
                                         <XCloseIcon class="h-3 w-3" />
                                         Cancelled
                                     </span>
-                                {:else if isDelivered(order)}
-                                    <span
-                                        class="mt-2 inline-flex items-center gap-1.5 rounded-circle bg-line px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-ink-muted"
-                                    >
-                                        <CheckIcon size={12} strokeWidth={3} />
-                                        Delivered
-                                    </span>
-                                    {#if order.delivereddate}
-                                        <p
-                                            class="mt-1.5 text-[10px] font-medium text-ink-faint"
-                                        >
-                                            Delivered {formatOrderDate(
-                                                order.delivereddate,
-                                            )}
-                                        </p>
-                                    {/if}
                                 {:else}
-                                    <span
-                                        class="mt-2 inline-flex items-center gap-1.5 rounded-circle bg-warning-soft px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-warning"
-                                    >
-                                        <span
-                                            class="h-1.5 w-1.5 animate-pulse rounded-circle bg-warning"
-                                        ></span>
-                                        Preparing
-                                    </span>
+                                    {@render progressSteps(order)}
                                 {/if}
                             </header>
 
-                            <!-- Pickup code -->
-                            <div
-                                class={`mt-5 overflow-hidden rounded-2xl border-2 border-dashed text-center ${cancelled ? "border-danger/25 bg-danger-soft px-4 py-4" : isDelivered(order) ? "border-line bg-canvas px-4 py-4" : isPreviewExpired ? "border-line-strong bg-canvas px-4 py-5" : "border-line-strong bg-surface"}`}
-                            >
+                            {@render perforation()}
+
+                            <!-- Pickup code stub -->
+                            <div class="bg-surface px-[22px] pb-5 pt-1.5 text-center">
+                                <p
+                                    class="mb-3 text-[10px] font-bold uppercase tracking-[0.22em] text-ink-muted"
+                                >
+                                    Pickup code
+                                </p>
                                 {#if cancelled}
-                                    <XCloseIcon
-                                        class="mx-auto h-7 w-7 text-danger"
-                                    />
+                                    <XCloseIcon class="mx-auto h-7 w-7 text-danger" />
                                     <p
                                         class="mt-2 text-sm font-bold uppercase tracking-[0.12em] text-danger"
                                     >
                                         Cancelled
                                     </p>
-                                    <!-- <p
-                                        class="mt-1 text-[10px] font-medium uppercase tracking-[0.14em] text-danger/70"
-                                    >
-                                        This order will not be prepared
-                                    </p> -->
-                                {:else if isDelivered(order)}
-                                    <CheckIcon
-                                        class="mx-auto text-ink-faint"
-                                        size={28}
-                                        strokeWidth={2.5}
-                                    />
-                                    <p
-                                        class="mt-2 text-sm font-bold uppercase tracking-[0.12em] text-ink-muted"
-                                    >
-                                        Delivered
+                                    <p class="mt-1 text-xs font-medium text-ink-muted">
+                                        This order will not be prepared.
                                     </p>
-                                    <p
-                                        class="mt-1 text-[10px] font-medium uppercase tracking-[0.14em] text-ink-faint"
-                                    >
-                                        This pickup code is no longer valid
-                                    </p>
-                                {:else if isPreviewExpired}
-                                    <div
-                                        role="status"
-                                        in:scale={{
-                                            duration: 180,
-                                            start: 0.97,
-                                        }}
-                                    >
-                                        <span
-                                            class="mx-auto flex h-11 w-11 items-center justify-center rounded-circle border border-line bg-surface text-ink-muted shadow-card"
-                                        >
-                                            <TimerOffIcon
-                                                size={20}
-                                                strokeWidth={2.25}
-                                            />
-                                        </span>
+                                {:else if delivered}
+                                    <div class="relative">
                                         <p
-                                            class="mt-3 text-sm font-bold text-ink"
-                                        >
-                                            Live preview expired
-                                        </p>
-                                        <p
-                                            class="mx-auto mt-1 max-w-[16rem] text-[11px] font-medium leading-relaxed text-ink-muted"
-                                        >
-                                            Open a fresh preview when you are
-                                            ready to collect your order.
-                                        </p>
-                                        <button
-                                            class="btn-primary mx-auto mt-4 min-h-11 w-full max-w-[16rem] px-4 py-2.5 text-xs"
-                                            onclick={restartPreview}
-                                        >
-                                            <RefreshCwIcon
-                                                size={15}
-                                                strokeWidth={2.5}
-                                            />
-                                            Show code for another 5 minutes
-                                        </button>
-                                    </div>
-                                {:else}
-                                    <div class="px-4 pb-4 pt-5">
-                                        <p class="section-label">Pickup Code</p>
-                                        <p
-                                            class="mt-1.5 mr-[-0.16em] font-geist-mono text-[48px] font-bold! leading-none tracking-[0.16em] text-ink"
+                                            class="code-text text-line-strong"
+                                            aria-hidden="true"
                                         >
                                             {pickupCode(order.order_no)}
                                         </p>
-                                        <p
-                                            class="mt-2 text-[10px] font-medium uppercase tracking-[0.14em] text-ink-faint"
+                                        <span
+                                            class="stamp absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 bg-surface text-xs text-ink-muted"
+                                            >Collected</span
                                         >
-                                            Show this pickup code at the counter
-                                        </p>
                                     </div>
-
-                                    <!-- Live proof controls sit below the code so
-                                         the pickup number stays the primary focus. -->
+                                    {#if order.delivereddate}
+                                        <p
+                                            class="mt-2.5 text-xs font-medium text-ink-faint"
+                                        >
+                                            Collected {formatOrderDate(
+                                                order.delivereddate,
+                                            )}
+                                        </p>
+                                    {/if}
+                                {:else if isPreviewExpired}
                                     <div
-                                        class="border-t border-dashed border-line bg-canvas px-4 pb-3 pt-3"
+                                        role="status"
+                                        in:scale={{ duration: 180, start: 0.97 }}
                                     >
                                         <div
-                                            class="flex items-center justify-between gap-3 text-left"
+                                            class="flex justify-center gap-[7px]"
+                                            aria-label="Pickup code hidden"
                                         >
-                                            <div
-                                                class="flex min-w-0 items-center gap-2.5"
-                                            >
-                                                <div class="min-w-0">
-                                                    <p
-                                                        class={`text-[10px] font-bold uppercase tracking-[0.13em] ${isPreviewEnding ? "text-warning" : "text-success"}`}
-                                                    >
-                                                        Live Preview
-                                                    </p>
-                                                    <p
-                                                        class="mt-0.5 font-geist-mono text-[13px] font-bold text-ink-muted tabular-nums"
-                                                    >
-                                                        {liveClock}
-                                                    </p>
-                                                </div>
-                                            </div>
-
-                                            <div class="shrink-0 text-right">
-                                                <p
-                                                    class="text-[9px] font-bold uppercase tracking-[0.12em] text-ink-faint"
-                                                >
-                                                    Code hides in
-                                                </p>
-                                                <p
-                                                    class={`mt-0.5 font-geist-mono text-[20px] font-bold leading-none tabular-nums ${isPreviewEnding ? "text-warning" : "text-gray-700"}`}
-                                                    aria-label={`${previewCountdown} remaining`}
-                                                >
-                                                    {previewCountdown}
-                                                </p>
-                                            </div>
+                                            {#each Array(3) as _}
+                                                <span
+                                                    class="code-veil h-[72px] w-[38px] rounded-[10px] border border-dashed border-line-strong"
+                                                    style:corner-shape="round"
+                                                ></span>
+                                            {/each}
                                         </div>
-
+                                        <button
+                                            type="button"
+                                            class="mt-4 inline-flex h-[46px] items-center gap-2 rounded-circle bg-ink px-[22px] text-sm font-bold text-white transition-transform active:scale-95"
+                                            onclick={restartPreview}
+                                        >
+                                            <EyeIcon size={16} />
+                                            Show code
+                                        </button>
+                                    </div>
+                                {:else}
+                                    <p class="code-text text-ink">
+                                        {pickupCode(order.order_no)}
+                                    </p>
+                                    <p class="mt-2.5 text-xs font-medium text-ink-muted">
+                                        Show this at the counter
+                                    </p>
+                                    <!-- Live proof for the counter staff: a
+                                         screenshot freezes the clock. -->
+                                    <div
+                                        class="mt-3.5 rounded-[14px] bg-canvas px-3 pb-3 pt-[11px] text-left"
+                                        style:corner-shape="round"
+                                    >
                                         <div
-                                            class="mt-3 h-1 overflow-hidden rounded-circle bg-line"
+                                            class="flex items-center justify-between gap-2.5"
+                                        >
+                                            <span class="flex items-center gap-2">
+                                                <span class="relative flex h-2 w-2">
+                                                    <span
+                                                        class={`absolute inset-0 rounded-circle opacity-60 motion-safe:animate-ping ${isPreviewEnding ? "bg-warning" : "bg-success"}`}
+                                                    ></span>
+                                                    <span
+                                                        class={`relative h-2 w-2 rounded-circle ${isPreviewEnding ? "bg-warning" : "bg-success"}`}
+                                                    ></span>
+                                                </span>
+                                                <span
+                                                    class={`font-geist-mono text-[11px] font-semibold tracking-[0.12em] ${isPreviewEnding ? "text-warning" : "text-success"}`}
+                                                    >LIVE</span
+                                                >
+                                                <span
+                                                    class="font-geist-mono text-[13px] font-semibold text-ink tabular-nums"
+                                                    >{liveClock}</span
+                                                >
+                                            </span>
+                                            <span
+                                                class="text-[11px] font-semibold text-ink-muted"
+                                            >
+                                                hides in
+                                                <span
+                                                    class={`font-geist-mono text-[13px] font-semibold tabular-nums ${isPreviewEnding ? "text-warning" : "text-ink"}`}
+                                                    aria-label={`${previewCountdown} remaining`}
+                                                    >{previewCountdown}</span
+                                                >
+                                            </span>
+                                        </div>
+                                        <div
+                                            class="mt-[9px] h-[3px] overflow-hidden rounded-circle bg-line"
                                             role="progressbar"
                                             aria-label="Live preview time remaining"
                                             aria-valuemin="0"
@@ -787,137 +1003,108 @@
                                 {/if}
                             </div>
 
-                            <!-- Items -->
-                            <div
-                                class="mt-6 border-t border-dashed border-line-strong pt-4"
-                            >
+                            {@render perforation()}
+
+                            <!-- Items, total, reference -->
+                            <div class="bg-surface px-[22px] pb-5 pt-1">
                                 <div
-                                    class="flex items-baseline justify-between text-[10px] font-bold uppercase tracking-[0.14em] text-ink-faint"
+                                    class="flex justify-between text-[10px] font-bold uppercase tracking-[0.16em] text-ink-faint"
                                 >
                                     <span>Item</span>
                                     <span>Amount</span>
                                 </div>
-                                <div class="mt-1.5">
+                                <div class="mt-0.5">
                                     {#each order.items as item}
-                                        <div class="py-2">
-                                            <div
-                                                class="flex items-baseline gap-2"
-                                            >
+                                        <div class="py-[7px]">
+                                            <div class="flex items-baseline gap-2">
                                                 <span
                                                     class="shrink-0 font-geist-mono text-xs text-ink-muted tabular-nums"
                                                     >{item.qty}×</span
                                                 >
                                                 <span
                                                     class="min-w-0 truncate text-sm font-semibold text-ink"
-                                                    >{item.item_name}</span
+                                                    >{normalizeMenuItemName(
+                                                        item.item_name,
+                                                    )}</span
                                                 >
                                                 <span
-                                                    class="flex-1 border-b border-dotted border-line-strong"
+                                                    class="min-w-3 flex-1 -translate-y-[3px] border-b-[1.5px] border-dotted border-line-strong"
                                                 ></span>
                                                 <span
-                                                    class="shrink-0 font-geist-mono text-sm text-ink tabular-nums font-semibold"
-                                                    >₹{Number(
-                                                        item.total,
-                                                    ).toFixed(2)}</span
+                                                    class="shrink-0 font-geist-mono text-sm font-semibold text-ink tabular-nums"
+                                                    >{Number(item.total).toFixed(2)}</span
                                                 >
                                             </div>
                                             <p
-                                                class="mt-0.5 pl-6 text-[11px] font-medium text-ink-faint font-mono tabular-nums"
+                                                class="mt-px pl-[26px] font-geist-mono text-[11px] font-medium text-ink-faint tabular-nums"
                                             >
-                                                ₹{Number(item.price).toFixed(2)}
-                                                each
-                                                <!-- <span
-                                                    class={`ml-1 text-[9px] font-bold uppercase tracking-wider ${statusTextClass(item.status)}`}
-                                                    >{item.status}</span
-                                                > -->
+                                                @ ₹{Number(item.price).toFixed(2)}
                                             </p>
                                         </div>
                                     {/each}
                                 </div>
-                            </div>
-
-                            <!-- Total -->
-                            <div
-                                class="mt-2 border-t border-dashed border-line-strong pt-4"
-                            >
-                                <div class="flex items-center justify-between">
-                                    <div class="flex items-center gap-2.5">
+                                <div
+                                    class="mt-2 flex items-center justify-between border-t-[1.5px] border-dashed border-line-strong pt-3.5"
+                                >
+                                    <div class="flex items-center gap-3">
                                         <span
-                                            class="text-sm font-bold uppercase tracking-wide text-ink"
+                                            class="text-[15px] font-extrabold uppercase tracking-[0.04em] text-ink"
                                             >Total</span
                                         >
                                         <span
-                                            class={`inline-block -rotate-3 rounded-md border-2 border-current px-1.5 py-0.5 text-[9px] font-black uppercase tracking-[0.16em] ${statusTextClass(order.payment_status)}`}
+                                            class={`stamp text-[11px] ${statusTextClass(order.payment_status)}`}
                                         >
                                             {order.payment_status}
                                         </span>
                                     </div>
                                     <p
-                                        class="font-mono font-semibold text-xl text-ink tabular-nums"
+                                        class="font-geist-mono text-[26px] font-semibold text-ink tabular-nums"
                                     >
                                         ₹{Number(order.grand_total).toFixed(2)}
                                     </p>
                                 </div>
-                            </div>
-
-                            <!-- Barcode / order reference. A cancelled order
-                                 keeps its reference but drops the barcode —
-                                 there is nothing left to scan at a counter. -->
-                            <button
-                                class="mt-5 block w-full border-t border-dashed border-line-strong pt-5 text-center transition-opacity"
-                                aria-label="Copy order reference"
-                            >
-                                {#if !cancelled}
-                                    <svg
-                                        use:orderBarcode={order.order_no}
-                                        class="mx-auto h-10 w-4/5 text-ink"
-                                        role="img"
-                                        aria-label={`Barcode for order ${order.order_no}`}
-                                    ></svg>
-                                {/if}
-                                <p
-                                    class="mt-2 break-all font-geist-mono text-[11px] tracking-[0.2em] text-ink-muted font-semibold"
+                                <!-- A cancelled order keeps its reference but
+                                     drops the barcode: nothing left to scan. -->
+                                <div
+                                    class="mt-[18px] border-t-[1.5px] border-dashed border-line-strong pt-[18px] text-center"
                                 >
-                                    {order.order_no}
+                                    {#if !cancelled}
+                                        <svg
+                                            use:orderBarcode={order.order_no}
+                                            class="mx-auto h-[38px] w-4/5 text-ink"
+                                            role="img"
+                                            aria-label={`Barcode for order ${order.order_no}`}
+                                        ></svg>
+                                    {/if}
+                                    <p
+                                        class="mt-2 break-all font-geist-mono text-[11px] font-semibold tracking-[0.22em] text-ink-muted"
+                                    >
+                                        {order.order_no}
+                                    </p>
+                                </div>
+                                <p
+                                    class="mt-4 text-center text-[10px] font-bold uppercase tracking-[0.24em] text-ink-faint"
+                                >
+                                    {cancelled
+                                        ? "· Order cancelled ·"
+                                        : "· Thank you · Eat well ·"}
                                 </p>
-                            </button>
+                            </div>
+                            {@render tornEdge(false)}
+                        </article>
+                    {/each}
+                </div>
 
-                            <p
-                                class="mt-6 text-center text-[10px] font-bold uppercase tracking-[0.24em] text-ink-faint"
-                            >
-                                {cancelled
-                                    ? "· Order cancelled ·"
-                                    : "· Thank you · Eat well ·"}
-                            </p>
-                        </div>
-                        <!-- Torn edge -->
-                        <svg
-                            class="block w-full text-surface"
-                            viewBox="0 0 480 12"
-                            preserveAspectRatio="none"
-                            aria-hidden="true"
-                        >
-                            <polygon points={teethPoints} fill="currentColor" />
-                        </svg>
-                    </article>
-                {/each}
-
-                <!-- Combined Total (multi-counter checkout). Counts only the
-                     counters actually charged, so a cancelled one drops out. -->
-                {#if chargedOrders.length > 1}
+                {#if isMultiOrder}
                     <div
-                        class="flex items-center justify-between rounded-2xl border border-line bg-surface px-5 py-3.5 shadow-card"
-                        in:slideDown={{ delay: dropDelay(orders.length) }}
+                        class="flex justify-center gap-1.5"
+                        aria-hidden="true"
                     >
-                        <span class="text-sm font-semibold text-ink-muted">
-                            Total across {chargedOrders.length} counters
-                        </span>
-                        <span class="text-lg font-bold text-ink font-mono tabular-nums">
-                            ₹{splitPrice(totalPaid).main}.<span
-                                class="text-sm font-normal text-ink-muted"
-                                >{splitPrice(totalPaid).decimal}</span
-                            >
-                        </span>
+                        {#each orders as order, index (order.order_no)}
+                            <span
+                                class={`h-1.5 rounded-circle transition-all duration-300 ${index === activeIndex ? "w-[18px] bg-ink" : "w-1.5 bg-line-strong"}`}
+                            ></span>
+                        {/each}
                     </div>
                 {/if}
 
@@ -927,10 +1114,7 @@
                     <div
                         class="flex items-center gap-3.5 rounded-2xl border border-line bg-surface p-4 shadow-card"
                         in:slideDown={{
-                            delay: dropDelay(
-                                orders.length +
-                                    (chargedOrders.length > 1 ? 1 : 0),
-                            ),
+                            delay: dropDelay(orders.length + 1),
                         }}
                     >
                         <span
@@ -975,9 +1159,7 @@
                 <div
                     class="grid grid-cols-2 gap-3 pt-1"
                     in:slideDown={{
-                        delay: dropDelay(
-                            orders.length + (chargedOrders.length > 1 ? 1 : 0),
-                        ),
+                        delay: dropDelay(orders.length + 1),
                     }}
                 >
                     <button
@@ -1000,3 +1182,46 @@
 </div>
 
 <InstallSheet bind:open={installSheetOpen} />
+
+<style>
+    .code-text {
+        font-family: var(--font-geist-mono);
+        font-size: 60px;
+        font-weight: 600;
+        line-height: 72px;
+        letter-spacing: 0.15em;
+        margin-right: -0.15em;
+        font-variant-numeric: tabular-nums;
+    }
+
+    /* Rubber stamp: PAID on the total, COLLECTED over a used code. */
+    .stamp {
+        display: inline-block;
+        rotate: -8deg;
+        border: 2px solid currentColor;
+        border-radius: 6px;
+        padding: 2px 7px;
+        font-weight: 800;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+        opacity: 0.85;
+    }
+
+    .code-veil {
+        background: repeating-linear-gradient(
+            135deg,
+            #f1eee9 0 6px,
+            var(--color-canvas) 6px 12px
+        );
+    }
+
+    .perf-cut-left {
+        -webkit-mask: radial-gradient(circle 11px at left center, #0000 10.5px, #000 11px);
+        mask: radial-gradient(circle 11px at left center, #0000 10.5px, #000 11px);
+    }
+
+    .perf-cut-right {
+        -webkit-mask: radial-gradient(circle 11px at right center, #0000 10.5px, #000 11px);
+        mask: radial-gradient(circle 11px at right center, #0000 10.5px, #000 11px);
+    }
+</style>

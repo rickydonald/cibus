@@ -3,7 +3,13 @@ import test from "node:test";
 import {
     greetingName,
     normalizePersonName,
+    personInitials,
 } from "../src/lib/utils/person-name.ts";
+
+test("avatar initials use the first two words of the full name", () => {
+    assert.equal(personInitials("RICKY DONALD"), "RD");
+    assert.equal(personInitials(null), "");
+});
 
 const examples = [
     ["RICKYDONALD", "Rickydonald"],

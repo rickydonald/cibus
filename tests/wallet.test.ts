@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
     isValidRechargeAmount,
+    isWalletCashTopup,
     isWalletRefund,
 } from "../src/lib/wallet.ts";
 import { createPaymentCallbackPath } from "../src/lib/server/payment-callback.ts";
@@ -17,6 +18,13 @@ test("distinguishes refunds from wallet recharges", () => {
     assert.equal(isWalletRefund("Order cancellation refund: ORD-1"), true);
     assert.equal(isWalletRefund("Re-Fund"), true);
     assert.equal(isWalletRefund("Online Recharge"), false);
+});
+
+test("detects cash topups from type or remarks", () => {
+    assert.equal(isWalletCashTopup("Cash Topup", ""), true);
+    assert.equal(isWalletCashTopup("CASH_TOPUP", ""), true);
+    assert.equal(isWalletCashTopup("", "Cash Top-up"), true);
+    assert.equal(isWalletCashTopup("CREDIT", "Online Recharge"), false);
 });
 
 test("accepts whole-rupee recharges above the former Rs.1000 limit", () => {

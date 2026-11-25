@@ -26,6 +26,15 @@ test("handles hyphens, acronyms, Roman numerals, and connector words", () => {
     assert.equal(normalizeStoreName("FARM-FRESH AND MORE"), "Farm-Fresh and More");
 });
 
+test("uppercases short vowelless initialisms only", () => {
+    assert.equal(normalizeStoreName("jp cafe"), "JP Cafe");
+    assert.equal(normalizeStoreName("Jp Cafe"), "JP Cafe");
+    assert.equal(normalizeStoreName("kfc"), "KFC");
+    assert.equal(normalizeStoreName("FISH FRY CENTER"), "Fish Fry Center");
+    assert.equal(normalizeStoreName("HOT TEA BUN"), "Hot Tea Bun");
+    assert.equal(normalizeStoreName("DR SHAH PVT LTD"), "Dr Shah Pvt Ltd");
+});
+
 test("normalizes inconsistent whitespace and punctuation", () => {
     assert.equal(
         normalizeDisplayText("  fresh   juice & snacks,counter  "),

@@ -22,6 +22,10 @@ const ACRONYMS = new Map([
     ["vip", "VIP"],
 ]);
 
+// In store names, short vowelless words are initialisms (JP, KFC) unless listed.
+const INITIALISM = /^[^aeiouy]{2,3}$/;
+const NOT_INITIALISMS = new Set(["dr", "jr", "ltd", "mr", "mrs", "ms", "pvt", "sr", "st"]);
+
 const ROMAN_NUMERAL = /^(?:i|ii|iii|iv|v|vi|vii|viii|ix|x|xi|xii|xiii|xiv|xv|xvi|xvii|xviii|xix|xx)$/i;
 const DISPLAY_WORD = /\p{L}+(?:'\p{L}+)*(?:-\p{L}+(?:'\p{L}+)*)*/gu;
 
@@ -102,8 +106,14 @@ export function normalizeDisplayText(value: string | null | undefined): string {
     });
 }
 
+// Store names only: menu labels use vowelless abbreviations like "Spl".
 export function normalizeStoreName(value: string | null | undefined): string {
-    return normalizeDisplayText(value);
+    return normalizeDisplayText(value).replace(/\b\p{L}{2,3}\b/gu, (word) => {
+        const lower = word.toLocaleLowerCase("en-IN");
+        return INITIALISM.test(lower) && !NOT_INITIALISMS.has(lower)
+            ? lower.toLocaleUpperCase("en-IN")
+            : word;
+    });
 }
 
 function singularizeSourceToken(value: string): string {

@@ -51,8 +51,9 @@
     let isHeaderCollapsed = $state(false);
     let isSearchOpen = $state(false);
     let searchInput = $state<HTMLInputElement>();
+    let stickyHeader = $state<HTMLElement>();
     let lastScrollY = 0;
-    let ticking = false;
+    let scrollTravel = 0;
 
     async function getItems() {
         isLoading = true;
@@ -273,25 +274,30 @@
         return Number.isInteger(amount) ? String(amount) : amount.toFixed(2);
     }
 
+    // Hide after a deliberate push down, show on a small pull up. Distance is summed per
+    // direction so slow drags and iOS momentum tails don't flicker the header.
+    const HIDE_AFTER = 28;
+    const SHOW_AFTER = 14;
+
     function handleWindowScroll() {
-        if (ticking) return;
+        // Clamp out iOS rubber-band overscroll so the bounce never reads as a direction change.
+        const maxY = document.documentElement.scrollHeight - window.innerHeight;
+        const y = Math.min(Math.max(window.scrollY, 0), Math.max(maxY, 0));
+        const delta = y - lastScrollY;
+        lastScrollY = y;
+        if (delta === 0) return;
 
-        ticking = true;
-        requestAnimationFrame(() => {
-            const currentScrollY = Math.max(window.scrollY, 0);
-            const scrollDelta = currentScrollY - lastScrollY;
+        if (isSearchOpen || y <= (stickyHeader?.offsetHeight ?? 120)) {
+            isHeaderCollapsed = false;
+            scrollTravel = 0;
+            return;
+        }
 
-            if (currentScrollY < 64 || isSearchOpen) {
-                isHeaderCollapsed = false;
-            } else if (scrollDelta > 8 && currentScrollY > 112) {
-                isHeaderCollapsed = true;
-            } else if (scrollDelta < -8) {
-                isHeaderCollapsed = false;
-            }
+        // Reset the running distance whenever the direction flips.
+        scrollTravel = Math.sign(delta) === Math.sign(scrollTravel) ? scrollTravel + delta : delta;
 
-            lastScrollY = currentScrollY;
-            ticking = false;
-        });
+        if (scrollTravel > HIDE_AFTER) isHeaderCollapsed = true;
+        else if (scrollTravel < -SHOW_AFTER) isHeaderCollapsed = false;
     }
 </script>
 
@@ -299,11 +305,9 @@
 
 <div class="min-h-[100vh] min-h-dvh text-ink antialiased">
     <div
-        class={`sticky top-0 z-40 border-b border-line bg-canvas/95 backdrop-blur-xl transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform ${
-            isHeaderCollapsed && !isLoading
-                ? "-translate-y-[calc(100%+1px)]"
-                : "translate-y-0"
-        }`}
+        bind:this={stickyHeader}
+        class="sticky-header sticky top-0 z-40 border-b border-line bg-canvas/95 backdrop-blur-xl"
+        class:collapsed={isHeaderCollapsed && !isLoading}
     >
         <div class="mx-auto max-w-lg lg:max-w-4xl">
             <header class="safe-top-offset px-5 pb-3.5">
@@ -725,6 +729,17 @@
         display: none;
     }
 
+    /* Shows with a soft spring; hides a touch quicker so it gets out of the way. */
+    .sticky-header {
+        transform: translate3d(0, 0, 0);
+        will-change: transform;
+        transition: transform 420ms cubic-bezier(0.32, 0.72, 0, 1);
+    }
+    .sticky-header.collapsed {
+        transform: translate3d(0, calc(-100% - 1px), 0);
+        transition-duration: 320ms;
+    }
+
     /* iOS-style spring-ish curve shared by the search morph and chip slide. */
     .search-pill,
     .search-cancel,
@@ -822,6 +837,7 @@
     }
 
     @media (prefers-reduced-motion: reduce) {
+        .sticky-header,
         .search-pill,
         .search-input,
         .search-clear,

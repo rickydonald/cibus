@@ -29,7 +29,10 @@
     import { clearPendingOrderCheckout } from "#lib/client/pending-order-checkout.ts";
     import { cart } from "#lib/stores/cart.svelte";
     import { goto } from "$app/navigation";
-    import { normalizePersonName } from "#lib/utils/person-name.ts";
+    import {
+        normalizePersonName,
+        personInitials,
+    } from "#lib/utils/person-name.ts";
     import { isGuestUserId } from "#lib/password-reset.ts";
     import { Sheet } from "@ricky-donald/hades";
 
@@ -59,14 +62,7 @@
     );
     const isGuestAccount = $derived(isGuestUserId(profile?.userid));
 
-    const initials = $derived.by(() => {
-        if (!displayName) return "?";
-        return displayName
-            .split(/\s+/)
-            .slice(0, 2)
-            .map((part) => part.charAt(0).toUpperCase())
-            .join("");
-    });
+    const initials = $derived(personInitials(profile?.name) || "?");
 
     function validatePasswordForm(): string | null {
         if (!currentPassword) return "Enter your current password.";

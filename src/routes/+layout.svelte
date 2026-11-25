@@ -5,6 +5,7 @@
 	import { Toaster } from "svelte-sonner";
 	import { onMount } from "svelte";
 	import { onNavigate } from "$app/navigation";
+	import { page } from "$app/state";
 	import { dev } from "$app/env";
 	import { isHubRoute } from "#lib/nav.ts";
 	import { install } from "#lib/client/install.svelte.ts";
@@ -134,7 +135,8 @@
 	/>
 	<link rel="icon" href={favicon} />
 	<link rel="manifest" href="/manifest.json" />
-	<meta name="theme-color" content="#f8f7f4" />
+	<!-- Home's awning runs under the status bar, so tint the browser chrome red there. -->
+	<meta name="theme-color" content={page.url.pathname === "/view/home" ? "#e1320e" : "#f8f7f4"} />
 	<meta
 		name="viewport"
 		content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no"

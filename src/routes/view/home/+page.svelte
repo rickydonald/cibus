@@ -23,7 +23,7 @@
     import helpers from "#lib/helpers.ts";
     import {
         greetingName,
-        normalizePersonName,
+        personInitials,
     } from "#lib/utils/person-name.ts";
     import { normalizeStoreName } from "#lib/utils/display-text.ts";
 
@@ -42,6 +42,7 @@
     };
 
     let accountDetails = $state<EatRightAccountDetails | null>(null);
+    let scrollY = $state(0);
     let cachedProfile = $state<CachedEatRightProfile | null>(null);
     let navigatingOutletId = $state<number | null>(null);
     let hasCurrentOrder = $state<boolean>(false);
@@ -141,19 +142,7 @@
         return greetingName(profile?.name, true);
     });
 
-    // First + last initials for the avatar ("Ricky Donald" -> "RD").
-    const profileInitials = $derived.by(() => {
-        const words = normalizePersonName(profile?.name, {
-            casing: "title",
-            part: "full",
-        })
-            .split(/\s+/)
-            .filter(Boolean);
-        if (words.length === 0) return "";
-        const first = words[0][0];
-        const last = words.length > 1 ? words[words.length - 1][0] : "";
-        return (first + last).toUpperCase();
-    });
+    const profileInitials = $derived(personInitials(profile?.name));
 
     // Check the current account belongs to student
     const isStudent = $derived.by(() => {
@@ -182,95 +171,111 @@
     }
 </script>
 
+<svelte:window bind:scrollY />
+
 <MainContainer>
-    <div class="safe-top-offset antialiased">
+    <div class="antialiased">
         <div class="min-h-screen w-full">
             <ContentWrapper>
-                <!-- Greeting + Wallet Card -->
-                <div class="pt-1 px-5 max-w-md mx-auto lg:max-w-2xl">
+                <!-- Greeting + wallet on a striped food-stall awning -->
+                <div class="mx-auto max-w-md sm:px-5 sm:pt-4 lg:max-w-2xl">
+                    <!-- iOS tints the status bar from a fixed element at the top; this continues the stripes up there until the awning scrolls away. -->
                     <div
-                        style:corner-shape="round"
-                        class="relative overflow-hidden rounded-3xl bg-primary bg-[linear-gradient(140deg,rgba(255,255,255,0.18),rgba(255,255,255,0.04)_35%,rgba(255,255,255,0)_55%),linear-gradient(320deg,rgba(120,26,4,0.30),rgba(120,26,4,0)_50%)] py-4 pl-4.5 pr-4 text-white shadow-card"
-                    >
-                        <!-- Account row: opens settings -->
-                        <a
-                            href="/view/settings"
-                            aria-label="Open Account Settings"
-                            class="flex items-center gap-3 text-white"
+                        class="awning-status pointer-events-none fixed inset-x-0 top-0 z-30 sm:hidden"
+                        class:faded={scrollY > 40}
+                        aria-hidden="true"
+                    ></div>
+                    <div class="awning text-white">
+                        <div
+                            style:corner-shape="round"
+                            class="awning-body px-5 pb-4.5 sm:rounded-t-3xl"
                         >
-                            <span
-                                class="grid h-[42px] w-[42px] shrink-0 place-items-center rounded-circle border-[1.5px] border-white/55 bg-[rgba(110,22,4,0.32)] text-sm font-bold tracking-[0.04em]"
-                                aria-hidden="true"
+                            <!-- Account row: opens settings -->
+                            <a
+                                href="/view/settings"
+                                aria-label="Open Account Settings"
+                                class="flex items-center gap-3 text-white"
                             >
-                                {profileInitials}
-                            </span>
-                            <span class="min-w-0 flex-1">
-                                {#if walletOwnerName}
-                                    <span
-                                        class="block text-xs font-semibold leading-snug"
-                                    >
-                                        {returnGreet()},
-                                    </span>
-                                    <h1
-                                        class="truncate text-[17px] font-bold leading-tight tracking-[-0.01em]"
-                                    >
-                                        {walletOwnerName}
-                                    </h1>
-                                {:else}
-                                    <h1
-                                        class="truncate text-[17px] font-bold leading-tight tracking-[-0.01em]"
-                                    >
-                                        Welcome
-                                    </h1>
-                                {/if}
-                            </span>
-                            <span class="flex shrink-0 items-center gap-1.5">
-                                <Settings size="18" aria-hidden="true" />
-                                <ChevronRightIcon class="h-[18px] w-[18px]" />
-                            </span>
-                        </a>
-
-                        <div class="my-4 h-px bg-white/20"></div>
-
-                        <div class="flex items-end justify-between gap-3">
-                            <div class="min-w-0">
-                                <p class="text-xs font-semibold">
-                                    Wallet balance
-                                </p>
-                                <div class="mt-0.5 h-10 flex items-center">
-                                    {#if accountDetails}
-                                        <h2
-                                            class="truncate font-mono text-[30px] font-medium leading-none tabular-nums"
+                                <span
+                                    class="grid h-10 w-10 shrink-0 place-items-center rounded-circle bg-[rgba(110,22,4,0.32)] text-sm font-bold tracking-[0.04em]"
+                                    aria-hidden="true"
+                                >
+                                    {profileInitials}
+                                </span>
+                                <span class="min-w-0 flex-1">
+                                    {#if walletOwnerName}
+                                        <span
+                                            class="block text-xs font-semibold leading-snug text-white/80"
                                         >
-                                            ₹{getBalanceMajor(
-                                                accountDetails?.walletBalance,
-                                            )}.{getBalanceMinor(
-                                                accountDetails?.walletBalance,
-                                            )}
-                                        </h2>
+                                            {returnGreet()},
+                                        </span>
+                                        <h1
+                                            class="truncate text-[17px] font-bold leading-tight tracking-[-0.01em]"
+                                        >
+                                            {walletOwnerName}
+                                        </h1>
                                     {:else}
-                                        <div
-                                            class="h-8 w-32 animate-pulse rounded-circle bg-white/15"
-                                        ></div>
+                                        <h1
+                                            class="truncate text-[17px] font-bold leading-tight tracking-[-0.01em]"
+                                        >
+                                            Welcome
+                                        </h1>
                                     {/if}
-                                </div>
-                            </div>
+                                </span>
+                                <span
+                                    class="grid h-10 w-10 shrink-0 place-items-center rounded-circle bg-white/16"
+                                    aria-hidden="true"
+                                >
+                                    <Settings size="18" />
+                                </span>
+                            </a>
 
-                            <button
-                                onclick={() =>
-                                    goto("/view/wallet?action=add-money")}
-                                class="h-11 shrink-0 rounded-circle bg-surface px-4 text-sm text-primary-ink flex items-center gap-1.5 font-bold hover:bg-primary-soft active:scale-98 transition whitespace-nowrap"
-                                aria-label="Add Money to Wallet"
+                            <!-- Wallet inset -->
+                            <div
+                                style:corner-shape="round"
+                                class="mt-5 flex items-center justify-between gap-3 rounded-[20px] bg-[rgba(110,22,4,0.30)] py-3.5 pl-4 pr-3"
                             >
-                                <Plus size="16" strokeWidth={2.5} />
-                                <span>Add money</span>
-                            </button>
+                                <div class="min-w-0">
+                                    <p class="text-xs font-semibold text-white/80">
+                                        Wallet balance
+                                    </p>
+                                    <div class="mt-1 flex h-9 items-center">
+                                        {#if accountDetails}
+                                            <h2
+                                                class="truncate font-mono text-[30px] font-medium leading-none tabular-nums"
+                                            >
+                                                ₹{getBalanceMajor(
+                                                    accountDetails?.walletBalance,
+                                                )}.{getBalanceMinor(
+                                                    accountDetails?.walletBalance,
+                                                )}
+                                            </h2>
+                                        {:else}
+                                            <div
+                                                class="h-8 w-32 animate-pulse rounded-circle bg-white/15"
+                                            ></div>
+                                        {/if}
+                                    </div>
+                                </div>
+
+                                <button
+                                    onclick={() =>
+                                        goto("/view/wallet?action=add-money")}
+                                    class="flex h-10.5 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-circle bg-surface pl-3.5 pr-4 text-sm font-bold text-primary-ink transition hover:bg-primary-soft active:scale-98"
+                                    aria-label="Add Money to Wallet"
+                                >
+                                    <Plus size="16" strokeWidth={2.5} />
+                                    <span>Add money</span>
+                                </button>
+                            </div>
                         </div>
+                        <!-- Scalloped awning edge -->
+                        <div class="awning-edge" aria-hidden="true"></div>
                     </div>
                 </div>
 
                 <!-- Search shortcut: opens the Search tab -->
-                <div class="mt-3 px-5 max-w-md mx-auto lg:max-w-2xl">
+                <div class="mt-4 px-5 max-w-md mx-auto lg:max-w-2xl">
                     <a
                         href="/view/search?focus=1"
                         onclick={openSearch}
@@ -284,7 +289,7 @@
                 <!-- Section Subheader -->
                 <div class="mt-6 px-5 max-w-md mx-auto lg:max-w-2xl">
                     <h2
-                        class="pl-[17px] text-xs font-bold uppercase tracking-[0.08em] text-ink-muted"
+                        class="pl-4.25 text-xs font-bold uppercase tracking-[0.08em] text-ink-muted"
                     >
                         Food counters
                     </h2>
@@ -402,3 +407,45 @@
         {/if}
     </div>
 </MainContainer>
+
+<style>
+    /* Food-stall awning: two close reds so the stripes read as texture, not contrast. */
+    .awning {
+        --stripe-a: var(--color-primary);
+        --stripe-b: #e63e1a;
+        --stripe: 28px;
+    }
+    .awning-body {
+        padding-top: calc(env(safe-area-inset-top, 0px) + 2.5rem);
+        background: repeating-linear-gradient(
+            90deg,
+            var(--stripe-a) 0 var(--stripe),
+            var(--stripe-b) var(--stripe) calc(var(--stripe) * 2)
+        );
+    }
+    /* Half circles that continue each stripe, like the hem of a stall awning. */
+    .awning-edge {
+        height: 14px;
+        background:
+            radial-gradient(circle at 50% 0, var(--stripe-a) 14px, transparent 14.5px) 0 0 / calc(var(--stripe) * 2) 14px repeat-x,
+            radial-gradient(circle at 50% 0, var(--stripe-b) 14px, transparent 14.5px) var(--stripe) 0 / calc(var(--stripe) * 2) 14px repeat-x;
+        filter: drop-shadow(0 4px 4px rgb(120 26 4 / 0.14));
+    }
+    .awning-status {
+        height: env(safe-area-inset-top, 0px);
+        background: repeating-linear-gradient(
+            90deg,
+            var(--color-primary) 0 28px,
+            #e63e1a 28px 56px
+        );
+        transition: opacity 200ms ease;
+    }
+    .awning-status.faded {
+        opacity: 0;
+    }
+    @media (min-width: 640px) {
+        .awning-body {
+            padding-top: 1.25rem;
+        }
+    }
+</style>

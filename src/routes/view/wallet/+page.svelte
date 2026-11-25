@@ -25,14 +25,18 @@
         setPendingPayment,
         type PendingPayment,
     } from "#lib/client/pending-payment.ts";
-    import { isValidRechargeAmount, isWalletRefund } from "#lib/wallet.ts";
+    import {
+        isValidRechargeAmount,
+        isWalletCashTopup,
+        isWalletRefund,
+    } from "#lib/wallet.ts";
 
     type WalletTransaction = {
         date: string;
         amount: number;
         balance: number;
         sort_time: number;
-        type: "CREDIT" | "DEBIT" | "Aborted" | string;
+        type: "CREDIT" | "DEBIT" | "Cash Topup" | "Aborted" | string;
         remarks: string;
     };
 
@@ -80,7 +84,10 @@
                 sign: "+",
             };
         }
-        if (normalized === "CREDIT") {
+        if (
+            normalized === "CREDIT" ||
+            isWalletCashTopup(transaction.type, transaction.remarks)
+        ) {
             return {
                 icon: ArrowDownLeftIcon,
                 chip: "bg-success-soft text-success",
@@ -398,7 +405,7 @@
     });
 </script>
 
-<div class="min-h-screen text-ink antialiased">
+<div class="min-h-screen pt-[var(--safe-area-inset-top)] text-ink antialiased">
     <div class="px-4 max-w-md mx-auto pt-4 lg:max-w-lg">
         <!-- Balance hero -->
         <section

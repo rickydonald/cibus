@@ -30,7 +30,10 @@
         clearPendingOrderCheckout,
         getOrCreatePendingOrderCheckout,
     } from "#lib/client/pending-order-checkout.ts";
-    import { normalizeStoreName } from "#lib/utils/display-text.ts";
+    import {
+        normalizeMenuItemName,
+        normalizeStoreName,
+    } from "#lib/utils/display-text.ts";
     import { WalletIcon } from "@lucide/svelte";
 
     const ALL_STORES_CLOSED_MESSAGE =
@@ -38,7 +41,6 @@
 
     let isPlacingOrder = $state(false);
     let isWalletLoading = $state(true);
-    let isConfirmOpen = $state(false);
     let error = $state("");
     let success = $state("");
     let walletBalance = $state<number | null>(null);
@@ -75,23 +77,6 @@
             ? null
             : Number(Math.max(walletBalance - cart.totalAmount, 0).toFixed(2)),
     );
-    const walletCoveragePercent = $derived(
-        walletBalance === null || cart.totalAmount <= 0
-            ? 0
-            : Math.min(
-                  100,
-                  Math.max(0, (walletBalance / cart.totalAmount) * 100),
-              ),
-    );
-    const walletSpendPercent = $derived(
-        walletBalance === null || walletBalance <= 0
-            ? 0
-            : Math.min(
-                  100,
-                  Math.max(0, (cart.totalAmount / walletBalance) * 100),
-              ),
-    );
-
     const grouped = $derived(cart.groupedByOutlet);
 
     // Distinct counters in the cart — drives the header subtitle.
@@ -100,6 +85,21 @@
     function outletUnitCount(items: CartItem[]) {
         return items.reduce((sum, item) => sum + item.qty, 0);
     }
+
+    function outletSubtotal(items: CartItem[]) {
+        return items.reduce((sum, item) => sum + item.amount * item.qty, 0);
+    }
+
+    // Whole rupees stay whole; anything with paise is rounded to two places.
+    function money(amount: number) {
+        const rounded = Math.round(amount * 100) / 100;
+        return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(2);
+    }
+
+    // Place Order is greyed out until the wallet is known to cover the order.
+    const cannotPay = $derived(
+        isWalletLoading || walletBalance === null || hasInsufficientBalance,
+    );
 
     function formatAmount(amount: number | null) {
         if (amount === null || Number.isNaN(amount)) return "--";
@@ -164,48 +164,18 @@
         void getWalletBalance();
     });
 
-    function openOrderConfirmation() {
-        error = "";
-        success = "";
-
-        if (checkoutAvailabilityMessage) {
-            error = checkoutAvailabilityMessage;
-            toast.error(error);
-            return;
-        }
-
-        if (isWalletLoading) {
-            error = "Checking wallet balance. Please wait.";
-            return;
-        }
-
-        if (hasInsufficientBalance) {
-            error = "Insufficient Eat Right wallet balance.";
-            isConfirmOpen = true;
-            return;
-        }
-
-        isConfirmOpen = true;
-    }
-
     async function placeOrder() {
         if (isPlacingOrder || cart.items.length === 0) return;
         if (checkoutAvailabilityMessage) {
             error = checkoutAvailabilityMessage;
-            isConfirmOpen = false;
             toast.error(error);
             return;
         }
+        if (cannotPay) return;
         if (!cart.userId) {
             error = "Your account session is still loading. Please try again.";
             return;
         }
-        if (hasInsufficientBalance) {
-            error = "Insufficient Eat Right wallet balance.";
-            isConfirmOpen = false;
-            return;
-        }
-
         isPlacingOrder = true;
         error = "";
         success = "";
@@ -354,31 +324,6 @@
                 </p>
             </div>
 
-            <div class="flex items-center gap-2">
-                {#if isWalletLoading}
-                    <div
-                        class="h-9 w-24 animate-pulse rounded-circle bg-line"
-                        aria-label="Verifying balance"
-                    ></div>
-                {:else}
-                    <a
-                        href="/view/wallet"
-                        class="flex items-center gap-2 rounded-circle py-1.5 pl-1.5 pr-3.5 bg-surface border border-line shadow-card transition-all hover:border-primary/30 active:scale-95"
-                        aria-label="Open wallet"
-                    >
-                        <span
-                            class="grid h-6 w-6 place-items-center rounded-circle bg-primary-soft"
-                        >
-                            <WalletIcon class="h-3.5 w-3.5 text-primary-ink" />
-                        </span>
-                        <span
-                            class="text-sm font-semibold text-ink font-mono tabular-nums"
-                        >
-                            ₹{formatAmount(walletBalance)}
-                        </span>
-                    </a>
-                {/if}
-            </div>
         </div>
     </div>
 
@@ -435,23 +380,25 @@
                         outletItems[0].outletid,
                     )}
                     <div
-                        class="card overflow-hidden rounded-[28px]"
+                        style:corner-shape="round"
+                        class="card overflow-hidden rounded-3xl"
                         out:collapse={{ duration: 320 }}
                         animate:flip={{ duration: 320 }}
                     >
                         <!-- Brand Section Header -->
                         <div
-                            class="flex items-center gap-3 border-b border-line bg-canvas/50 px-4 py-3.5"
+                            class="flex items-center gap-3 border-b border-line/70 py-3 pl-3.5 pr-3"
                         >
                             <div
-                                class="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-xl bg-primary-soft border border-primary/10"
+                                style:corner-shape="round"
+                                class="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-xl bg-primary-soft"
                             >
                                 <img
                                     src={helpers.mapStoreIcon(
                                         String(outletItems[0].shopno),
                                     )}
                                     alt={normalizeStoreName(outlet)}
-                                    class="h-8 w-8 object-contain"
+                                    class="h-6.5 w-6.5 object-contain"
                                 />
                             </div>
                             <div class="min-w-0 flex-1">
@@ -461,7 +408,7 @@
                                     {normalizeStoreName(outlet)}
                                 </h2>
                                 <p
-                                    class="mt-0.5 text-[11px] font-semibold uppercase tracking-wider text-ink-faint"
+                                    class="mt-px text-xs font-medium text-ink-muted"
                                 >
                                     Counter {outletItems[0].shopno} · {unitCount}
                                     {unitCount === 1 ? "item" : "items"}
@@ -481,7 +428,7 @@
                                         "Cleared " + normalizeStoreName(outlet),
                                     );
                                 }}
-                                class="grid h-8 w-8 shrink-0 place-items-center rounded-circle text-ink-faint transition-colors hover:bg-danger-soft hover:text-danger active:scale-90"
+                                class="grid h-9 w-9 shrink-0 place-items-center rounded-circle text-ink-faint transition-colors hover:bg-danger-soft hover:text-danger active:scale-90"
                                 aria-label={`Clear all items from ${normalizeStoreName(outlet)}`}
                             >
                                 <!-- Inherits currentColor so the button's
@@ -491,7 +438,7 @@
                         </div>
 
                         <!-- Individual Menu List Rows -->
-                        <div class="divide-y divide-line/70 px-4">
+                        <div class="divide-y divide-line/70 px-3.5">
                             {#each outletItems as item (item.id + "-" + item.outletid)}
                                 {@const atMax =
                                     item.qty >=
@@ -505,7 +452,7 @@
                                         <h3
                                             class="text-[15px] font-semibold text-ink leading-snug wrap-break-word pr-1"
                                         >
-                                            {item.itemname}
+                                            {normalizeMenuItemName(item.itemname)}
                                         </h3>
                                         <p
                                             class="mt-1 text-xs text-ink-faint font-medium font-mono tabular-nums"
@@ -531,8 +478,8 @@
                                                     item.outletid,
                                                 )}
                                             aria-label={item.qty === 1
-                                                ? `Remove ${item.itemname}`
-                                                : `Decrease ${item.itemname}`}
+                                                ? `Remove ${normalizeMenuItemName(item.itemname)}`
+                                                : `Decrease ${normalizeMenuItemName(item.itemname)}`}
                                         >
                                             {#if item.qty === 1}
                                                 <Trash01Icon class="h-4 w-4" />
@@ -564,7 +511,7 @@
                                                         item.available_qty,
                                                 })}
                                             disabled={atMax || outletClosed}
-                                            aria-label={`Add one ${item.itemname}`}
+                                            aria-label={`Add one ${normalizeMenuItemName(item.itemname)}`}
                                         >
                                             <PlusIcon
                                                 class="h-4 w-4"
@@ -574,15 +521,102 @@
                                     </div>
 
                                     <div
-                                        class="w-16 shrink-0 text-right text-[15px] font-bold text-ink font-mono tabular-nums"
+                                        class="w-14 shrink-0 text-right text-[15px] font-semibold text-ink font-mono tabular-nums"
                                     >
-                                        ₹{item.amount * item.qty}
+                                        ₹{money(item.amount * item.qty)}
                                     </div>
                                 </div>
                             {/each}
                         </div>
                     </div>
                 {/each}
+
+                <!-- Bill: per-counter amounts, total, and what the wallet covers -->
+                <section
+                    style:corner-shape="round"
+                    class="card rounded-3xl px-4 pb-4 pt-3"
+                    aria-labelledby="bill-title"
+                >
+                    <h2
+                        id="bill-title"
+                        class="py-1 text-xs font-bold uppercase tracking-[0.08em] text-ink-muted"
+                    >
+                        Bill Summary
+                    </h2>
+                    {#each Object.entries(grouped) as [outlet, items] (outlet)}
+                        <div class="flex items-baseline justify-between py-1.5">
+                            <span class="text-[13px] font-medium text-ink-muted">
+                                {normalizeStoreName(outlet)}
+                            </span>
+                            <span class="font-mono text-sm tabular-nums text-ink">
+                                ₹{money(outletSubtotal(items ?? []))}
+                            </span>
+                        </div>
+                    {/each}
+                    <div class="my-1.5 h-px bg-line/70"></div>
+                    <div class="flex items-baseline justify-between py-1.5">
+                        <span class="text-sm font-bold text-ink">To pay</span>
+                        <span
+                            class="font-mono text-lg font-semibold tabular-nums text-ink"
+                        >
+                            ₹{money(cart.totalAmount)}
+                        </span>
+                    </div>
+
+                    <div class="mt-2 border-t border-line/70 pt-2">
+                        <div class="flex items-center justify-between py-1.5">
+                            <span
+                                class="flex items-center gap-1.5 text-[13px] font-medium text-ink-muted"
+                            >
+                                <WalletIcon class="h-3.5 w-3.5 text-primary-ink" />
+                                Wallet balance
+                            </span>
+                            {#if isWalletLoading}
+                                <span
+                                    class="h-4 w-16 animate-pulse rounded-circle bg-line"
+                                    aria-label="Loading wallet balance"
+                                    role="status"
+                                ></span>
+                            {:else}
+                                <span class="font-mono text-sm tabular-nums text-ink">
+                                    ₹{formatAmount(walletBalance)}
+                                </span>
+                            {/if}
+                        </div>
+                        {#if !isWalletLoading && walletBalance !== null}
+                            {#if hasInsufficientBalance}
+                                <div class="flex items-center justify-between py-1.5">
+                                    <span class="text-[13px] font-medium text-warning">
+                                        Short by
+                                    </span>
+                                    <!-- Long-press (or keyboard activate) opens the wallet with the shortfall filled in. -->
+                                    <button
+                                        class="select-none font-mono text-sm font-semibold tabular-nums text-warning [-webkit-touch-callout:none]"
+                                        {@attach longpress(gotoWalletWithShortAmount)}
+                                        onclick={(event) => {
+                                            if (event.detail === 0)
+                                                gotoWalletWithShortAmount();
+                                        }}
+                                        aria-label={`Short by ₹${money(rechargeShortfall)}. Long-press to add money`}
+                                    >
+                                        ₹{money(rechargeShortfall)}
+                                    </button>
+                                </div>
+                            {:else}
+                                <div class="flex items-center justify-between py-1.5">
+                                    <span class="text-[13px] font-medium text-ink-muted">
+                                        After payment
+                                    </span>
+                                    <span
+                                        class="font-mono text-sm font-semibold tabular-nums text-success"
+                                    >
+                                        ₹{formatAmount(balanceAfterOrder)}
+                                    </span>
+                                </div>
+                            {/if}
+                        {/if}
+                    </div>
+                </section>
             </div>
         {/if}
     </div>
@@ -595,15 +629,25 @@
         >
             <!-- Floating pill: the wrapper lets taps through to the list; only the button catches them. -->
             <div class="mx-auto max-w-md px-4 pb-5 lg:max-w-lg">
+                {#if hasInsufficientBalance && !checkoutAvailabilityMessage && !isPlacingOrder}
+                    <div
+                        class="mx-auto mb-2.5 flex h-8 w-fit items-center gap-1.5 rounded-circle border border-warning/20 bg-warning-soft pl-2.5 pr-3 text-xs font-semibold text-warning"
+                        role="status"
+                        in:fly={{ duration: 180, y: 6 }}
+                    >
+                        <AlertCircleIcon class="h-3.5 w-3.5" />
+                        Insufficient wallet balance
+                    </div>
+                {/if}
                 <button
                     class={`pointer-events-auto flex h-14 w-full items-center justify-between gap-3 rounded-circle pl-6 pr-5.5 text-base font-bold transition-[background-color,opacity,transform] duration-150 active:scale-[0.97] disabled:pointer-events-none ${
-                        checkoutAvailabilityMessage
-                            ? "border border-line-strong bg-canvas text-ink-muted shadow-[0_10px_24px_-12px_rgba(28,25,23,0.25)]"
-                            : "bg-primary text-white shadow-[0_14px_32px_-10px_rgba(225,50,14,0.55),0_2px_6px_rgba(28,25,23,0.12)] hover:bg-primary-strong disabled:opacity-60"
+                        checkoutAvailabilityMessage || (cannotPay && !isPlacingOrder)
+                            ? "border border-line-strong bg-line text-ink-faint"
+                            : "bg-primary text-white shadow-[0_12px_26px_-14px_rgba(28,25,23,0.45),0_2px_6px_rgba(28,25,23,0.10)] hover:bg-primary-strong disabled:opacity-60"
                     }`}
-                    onclick={openOrderConfirmation}
+                    onclick={placeOrder}
                     disabled={isPlacingOrder ||
-                        isWalletLoading ||
+                        cannotPay ||
                         checkoutAvailabilityMessage !== ""}
                 >
                     {#if isPlacingOrder}
@@ -620,12 +664,12 @@
                             Remove closed items
                         </span>
                     {:else}
-                        <span>Review payment</span>
+                        <span>Place Order</span>
                         <span class="flex items-center gap-2.5">
                             <span
-                                class="font-mono text-xl font-semibold tabular-nums"
+                                class="font-mono text-xl font-medium tabular-nums"
                             >
-                                ₹{cart.totalAmount}
+                                ₹{money(cart.totalAmount)}
                             </span>
                             <ArrowRightIcon
                                 class="h-[18px] w-[18px]"
@@ -634,190 +678,6 @@
                         </span>
                     {/if}
                 </button>
-            </div>
-        </div>
-    {/if}
-
-    <!-- Order Confirmation Sheet -->
-    {#if isConfirmOpen}
-        <div
-            class="fixed inset-0 z-50 flex items-end justify-center bg-ink/45 backdrop-blur-sm sm:items-center sm:p-5"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="confirm-order-title"
-            in:fade={{ duration: 150 }}
-            out:fade={{ duration: 150 }}
-        >
-            <button
-                class="absolute inset-0 cursor-default"
-                onclick={() => {
-                    isConfirmOpen = false;
-                }}
-                aria-label="Dismiss modal"
-            ></button>
-
-            <div
-                class="relative flex max-h-[92vh] max-h-[92dvh] w-full max-w-md flex-col overflow-hidden rounded-t-[32px] border border-line bg-surface shadow-float sm:rounded-[32px]"
-                in:fly={{ duration: 220, y: 80 }}
-                out:fly={{ duration: 160, y: 80 }}
-            >
-                <div class="flex justify-center pt-3 sm:hidden">
-                    <div class="h-1 w-10 rounded-circle bg-line"></div>
-                </div>
-
-                <div
-                    class="overflow-y-auto px-6 pb-5 pt-5 text-center sm:px-8 sm:pt-8"
-                >
-                    <div
-                        class="mx-auto flex h-13 w-13 items-center justify-center rounded-2xl {hasInsufficientBalance
-                            ? 'bg-warning-soft text-warning'
-                            : 'bg-primary-soft text-primary-ink'}"
-                    >
-                        {#if hasInsufficientBalance}
-                            <WalletIcon class="h-5 w-5" />
-                        {:else}
-                            <ReceiptCheckIcon class="h-5 w-5" />
-                        {/if}
-                    </div>
-
-                    <div class="mt-4">
-                        <h2
-                            id="confirm-order-title"
-                            class="text-2xl font-bold tracking-[-0.03em] text-ink"
-                        >
-                            {hasInsufficientBalance
-                                ? "Insufficient wallet balance"
-                                : "Review your payment"}
-                        </h2>
-                    </div>
-
-                    <div
-                        class="mt-6 overflow-hidden rounded-3xl border border-line bg-canvas/65 text-left"
-                    >
-                        <div class="px-5 pb-5 pt-5 text-center">
-                            <p
-                                class="text-[10px] font-bold uppercase tracking-[0.18em] {hasInsufficientBalance
-                                    ? 'text-warning'
-                                    : 'text-primary-ink'}"
-                            >
-                                {hasInsufficientBalance
-                                    ? "Amount Short"
-                                    : "Order total"}
-                            </p>
-                            <button
-                                class="select-none [-webkit-touch-callout:none]"
-                                {@attach longpress(gotoWalletWithShortAmount)}
-                                onclick={(event) => {
-                                    if (event.detail === 0) gotoWalletWithShortAmount();
-                                }}
-                            >
-                                <p
-                                    class="mt-1 text-[42px] font-semibold font-mono leading-none text-ink tabular-nums"
-                                >
-                                    ₹{formatAmount(
-                                        hasInsufficientBalance
-                                            ? rechargeShortfall
-                                            : cart.totalAmount,
-                                    )}
-                                </p>
-                            </button>
-                        </div>
-
-                        <div class="border-t border-line bg-surface px-5 py-4">
-                            <div class="divide-y divide-line/80">
-                                <div
-                                    class="flex items-center justify-between py-2"
-                                >
-                                    <span
-                                        class="text-xs font-medium text-ink-muted"
-                                        >Wallet balance</span
-                                    >
-                                    <span
-                                        class="font-mono text-sm font-semibold text-ink tabular-nums"
-                                    >
-                                        ₹{formatAmount(walletBalance)}
-                                    </span>
-                                </div>
-                                <div
-                                    class="flex items-center justify-between py-2"
-                                >
-                                    <span
-                                        class="text-xs font-medium text-ink-muted"
-                                        >Order total</span
-                                    >
-                                    <span
-                                        class="font-mono text-sm font-semibold text-ink tabular-nums"
-                                    >
-                                        − ₹{formatAmount(cart.totalAmount)}
-                                    </span>
-                                </div>
-                                <div
-                                    class="flex items-center justify-between pt-3"
-                                >
-                                    <span class="text-sm font-bold text-ink">
-                                        {hasInsufficientBalance
-                                            ? "Still needed"
-                                            : "Balance left"}
-                                    </span>
-                                    <span
-                                        class="font-mono text-base font-semibold tabular-nums {hasInsufficientBalance
-                                            ? 'text-warning'
-                                            : 'text-success'}"
-                                    >
-                                        {hasInsufficientBalance
-                                            ? "+ "
-                                            : ""}₹{formatAmount(
-                                            hasInsufficientBalance
-                                                ? rechargeShortfall
-                                                : balanceAfterOrder,
-                                        )}
-                                    </span>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    {#if error}
-                        <div
-                            class="mt-4 flex items-start gap-2.5 rounded-2xl border border-danger/10 bg-danger-soft px-4 py-3 text-left text-xs font-medium leading-relaxed text-danger"
-                        >
-                            <AlertCircleIcon class="h-4 w-4 mt-0.5 shrink-0" />
-                            <span>{error}</span>
-                        </div>
-                    {/if}
-                </div>
-
-                <div
-                    class="shrink-0 border-t border-line bg-surface px-6 pt-4"
-                    style="padding-bottom: max(env(safe-area-inset-bottom), 24px)"
-                >
-                    {#if !hasInsufficientBalance}
-                        <button
-                            class="btn-primary h-13 w-full rounded-2xl px-4 text-sm shadow-sm"
-                            onclick={() => placeOrder()}
-                            disabled={isPlacingOrder}
-                        >
-                            {#if isPlacingOrder}
-                                <Spinner />
-                                Placing order…
-                            {:else}
-                                Place Order
-                            {/if}
-                        </button>
-                    {/if}
-
-                    <button
-                        class="{hasInsufficientBalance
-                            ? 'h-13 rounded-2xl border border-line'
-                            : 'mt-2 h-10'} w-full text-sm font-semibold text-ink-muted transition-colors hover:text-ink disabled:opacity-40"
-                        onclick={() => {
-                            isConfirmOpen = false;
-                        }}
-                        disabled={isPlacingOrder}
-                    >
-                        Go back
-                    </button>
-                </div>
             </div>
         </div>
     {/if}

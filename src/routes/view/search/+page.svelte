@@ -229,7 +229,7 @@
     }
 </script>
 
-<div class="min-h-screen text-ink antialiased">
+<div class="min-h-screen pt-[var(--safe-area-inset-top)] text-ink antialiased">
     <!-- Search Input -->
     <div class="mx-auto max-w-lg px-5 pt-5 lg:max-w-4xl">
         <label
