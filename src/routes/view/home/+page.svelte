@@ -22,10 +22,7 @@
     import { MessageSquareText, Plus, Search, Settings } from "@lucide/svelte";
     import { slide } from "svelte/transition";
     import helpers from "#lib/helpers.ts";
-    import {
-        greetingName,
-        personInitials,
-    } from "#lib/utils/person-name.ts";
+    import { greetingName, personInitials } from "#lib/utils/person-name.ts";
     import { normalizeStoreName } from "#lib/utils/display-text.ts";
 
     type Outlet = {
@@ -108,7 +105,8 @@
         cachedProfile = getCachedEatRightProfile();
         getAccountDetails();
         try {
-            showFeedbackPrompt = localStorage.getItem(FEEDBACK_PROMPT_KEY) !== "1";
+            showFeedbackPrompt =
+                localStorage.getItem(FEEDBACK_PROMPT_KEY) !== "1";
         } catch {
             showFeedbackPrompt = false;
         }
@@ -151,9 +149,7 @@
         ),
     );
 
-    const hasFloatingCart = $derived(
-        cart.totalItems > 0 && !allOutletsClosed,
-    );
+    const hasFloatingCart = $derived(cart.totalItems > 0 && !allOutletsClosed);
 
     // Normalize Wallet Username
     const profile = $derived(cachedProfile);
@@ -205,10 +201,7 @@
                         aria-hidden="true"
                     ></div>
                     <div class="awning text-white">
-                        <div
-                            style:corner-shape="round"
-                            class="awning-body px-5 pb-4.5 sm:rounded-t-3xl"
-                        >
+                        <div class="awning-body px-5 pb-4.5 sm:rounded-t-3xl">
                             <!-- Account row: opens settings -->
                             <a
                                 href="/view/settings"
@@ -251,11 +244,12 @@
 
                             <!-- Wallet inset -->
                             <div
-                                style:corner-shape="round"
                                 class="mt-5 flex items-center justify-between gap-3 rounded-[20px] bg-[rgba(110,22,4,0.30)] py-3.5 pl-4 pr-3"
                             >
                                 <div class="min-w-0">
-                                    <p class="text-xs font-semibold text-white/80">
+                                    <p
+                                        class="text-xs font-semibold text-white/80"
+                                    >
                                         Wallet balance
                                     </p>
                                     <div class="mt-1 flex h-9 items-center">
@@ -304,7 +298,44 @@
                         Search dishes or counters
                     </a>
                 </div>
-
+                {#if showFeedbackPrompt}
+                    <div
+                        class="mt-4 px-5 max-w-md mx-auto lg:max-w-2xl"
+                        out:slide={{ duration: 220 }}
+                    >
+                        <div
+                            class="flex items-center gap-1 rounded-circle border border-line bg-surface py-1 pl-1 pr-1"
+                        >
+                            <a
+                                href="/view/feedback"
+                                onclick={dismissFeedbackPrompt}
+                                class="flex min-w-0 flex-1 items-center gap-2.5 rounded-circle py-1.5 pl-1.5 pr-2 text-sm transition-transform active:scale-[0.99]"
+                            >
+                                <span
+                                    class="grid h-8 w-8 shrink-0 place-items-center rounded-circle bg-primary-soft text-primary-ink"
+                                >
+                                    <MessageSquareText size={16} />
+                                </span>
+                                <span
+                                    class="min-w-0 truncate font-medium text-ink-muted"
+                                >
+                                    Got a minute?
+                                    <span class="font-semibold text-primary-ink"
+                                        >Share feedback</span
+                                    >
+                                </span>
+                            </a>
+                            <button
+                                type="button"
+                                class="grid h-9 w-9 shrink-0 place-items-center rounded-circle text-ink-faint transition-colors hover:bg-canvas hover:text-ink"
+                                aria-label="Dismiss feedback prompt"
+                                onclick={dismissFeedbackPrompt}
+                            >
+                                <XCloseIcon class="h-4 w-4" />
+                            </button>
+                        </div>
+                    </div>
+                {/if}
                 <!-- Section Subheader -->
                 <div class="mt-6 px-5 max-w-md mx-auto lg:max-w-2xl">
                     <h2
@@ -324,7 +355,6 @@
                         hasCurrentOrder}
                 >
                     <div
-                        style:corner-shape="round"
                         class="overflow-hidden rounded-3xl border border-line bg-surface"
                     >
                         {#if accountDetails}
@@ -347,7 +377,6 @@
                                         null && !isNavigating}
                                 >
                                     <div
-                                        style:corner-shape="round"
                                         class={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${
                                             outlet.isClosed
                                                 ? "bg-canvas"
@@ -358,6 +387,7 @@
                                             src={helpers.mapStoreIcon(
                                                 String(outlet.shopNo),
                                             )}
+                                            onerror={helpers.useFallbackStoreIcon}
                                             alt=""
                                             class="h-7 w-7 object-contain"
                                             class:grayscale={outlet.isClosed}
@@ -404,7 +434,6 @@
                                     class:border-line={index > 0}
                                 >
                                     <div
-                                        style:corner-shape="round"
                                         class="h-11 w-11 animate-pulse rounded-xl bg-canvas"
                                     ></div>
                                     <div class="flex-1">
@@ -419,40 +448,6 @@
                 </div>
 
                 <!-- Feedback prompt: one quiet line, gone for good once closed -->
-                {#if showFeedbackPrompt}
-                    <div
-                        class="mt-4 px-5 max-w-md mx-auto lg:max-w-2xl"
-                        out:slide={{ duration: 220 }}
-                    >
-                        <div
-                            class="flex items-center gap-1 rounded-circle border border-line bg-surface py-1 pl-1 pr-1"
-                        >
-                            <a
-                                href="/view/feedback"
-                                onclick={dismissFeedbackPrompt}
-                                class="flex min-w-0 flex-1 items-center gap-2.5 rounded-circle py-1.5 pl-1.5 pr-2 text-sm transition-transform active:scale-[0.99]"
-                            >
-                                <span
-                                    class="grid h-8 w-8 shrink-0 place-items-center rounded-circle bg-primary-soft text-primary-ink"
-                                >
-                                    <MessageSquareText size={16} />
-                                </span>
-                                <span class="min-w-0 truncate font-medium text-ink-muted">
-                                    Got a minute?
-                                    <span class="font-semibold text-primary-ink">Share feedback</span>
-                                </span>
-                            </a>
-                            <button
-                                type="button"
-                                class="grid h-9 w-9 shrink-0 place-items-center rounded-circle text-ink-faint transition-colors hover:bg-canvas hover:text-ink"
-                                aria-label="Dismiss feedback prompt"
-                                onclick={dismissFeedbackPrompt}
-                            >
-                                <XCloseIcon class="h-4 w-4" />
-                            </button>
-                        </div>
-                    </div>
-                {/if}
             </ContentWrapper>
         </div>
 
@@ -482,8 +477,18 @@
     .awning-edge {
         height: 14px;
         background:
-            radial-gradient(circle at 50% 0, var(--stripe-a) 14px, transparent 14.5px) 0 0 / calc(var(--stripe) * 2) 14px repeat-x,
-            radial-gradient(circle at 50% 0, var(--stripe-b) 14px, transparent 14.5px) var(--stripe) 0 / calc(var(--stripe) * 2) 14px repeat-x;
+            radial-gradient(
+                    circle at 50% 0,
+                    var(--stripe-a) 14px,
+                    transparent 14.5px
+                )
+                0 0 / calc(var(--stripe) * 2) 14px repeat-x,
+            radial-gradient(
+                    circle at 50% 0,
+                    var(--stripe-b) 14px,
+                    transparent 14.5px
+                )
+                var(--stripe) 0 / calc(var(--stripe) * 2) 14px repeat-x;
         filter: drop-shadow(0 4px 4px rgb(120 26 4 / 0.14));
     }
     .awning-status {

@@ -498,6 +498,7 @@
                                                                             outlet.shopNo,
                                                                         ),
                                                                     )}
+                                                                    onerror={helpers.useFallbackStoreIcon}
                                                                     alt=""
                                                                     class="h-7 w-7 object-contain"
                                                                 />

@@ -51,7 +51,7 @@
                 <span
                     class="grid h-9 w-9 place-items-center overflow-hidden rounded-circle bg-surface ring-2 ring-primary"
                 >
-                    <img src={icon} alt="" class="h-5.5 w-5.5 object-contain" />
+                    <img src={icon} onerror={helpers.useFallbackStoreIcon} alt="" class="h-5.5 w-5.5 object-contain" />
                 </span>
             {/each}
             {#if extraAvatars > 0}

@@ -99,9 +99,7 @@
     );
 
     const outletName = $derived(
-        items[0]?.outletname
-            ? normalizeStoreName(items[0].outletname)
-            : "Menu",
+        items[0]?.outletname ? normalizeStoreName(items[0].outletname) : "Menu",
     );
 
     const categories = $derived([
@@ -225,7 +223,8 @@
         if (!el) return;
         indicator = { x: el.offsetLeft, w: el.offsetWidth };
         // Enable the slide only after the first placement, so it doesn't animate in from 0.
-        if (!indicatorReady) requestAnimationFrame(() => (indicatorReady = true));
+        if (!indicatorReady)
+            requestAnimationFrame(() => (indicatorReady = true));
     });
 
     onMount(() => {
@@ -248,8 +247,7 @@
 
     function cartEntry(item: MenuItem) {
         return cart.items.find(
-            (entry) =>
-                entry.id === item.id && entry.outletid === item.outletid,
+            (entry) => entry.id === item.id && entry.outletid === item.outletid,
         );
     }
 
@@ -294,7 +292,10 @@
         }
 
         // Reset the running distance whenever the direction flips.
-        scrollTravel = Math.sign(delta) === Math.sign(scrollTravel) ? scrollTravel + delta : delta;
+        scrollTravel =
+            Math.sign(delta) === Math.sign(scrollTravel)
+                ? scrollTravel + delta
+                : delta;
 
         if (scrollTravel > HIDE_AFTER) isHeaderCollapsed = true;
         else if (scrollTravel < -SHOW_AFTER) isHeaderCollapsed = false;
@@ -366,7 +367,10 @@
                         {/if}
                     </div>
 
-                    <div class="search-cancel shrink-0" class:open={isSearchOpen}>
+                    <div
+                        class="search-cancel shrink-0"
+                        class:open={isSearchOpen}
+                    >
                         <button
                             type="button"
                             onclick={closeSearch}
@@ -385,6 +389,7 @@
                     >
                         <img
                             src={helpers.mapStoreIcon(String(params.shop_no))}
+                            onerror={helpers.useFallbackStoreIcon}
                             alt=""
                             class="h-9 w-9 object-contain"
                         />
@@ -399,7 +404,7 @@
                             ></div>
                         {:else}
                             <h1
-                                class="truncate font-display text-[28px] font-semibold leading-tight tracking-[-0.02em] text-ink"
+                                class="truncate text-[26px] font-semibold leading-tight tracking-[-0.02em] text-ink"
                             >
                                 {outletName}
                             </h1>
@@ -463,7 +468,7 @@
                             class="ml-1 h-3 w-20 animate-pulse rounded bg-line"
                         ></div>
                         <div
-                            class="mt-2.5 overflow-hidden rounded-[22px] border border-line bg-surface"
+                            class="mt-2.5 overflow-hidden rounded-3xl border border-line bg-surface"
                         >
                             {#each Array(3) as _, index}
                                 <div
@@ -540,7 +545,9 @@
                         No dishes here
                     {/if}
                 </h2>
-                <p class="mt-1.5 max-w-xs text-sm leading-relaxed text-ink-muted">
+                <p
+                    class="mt-1.5 max-w-xs text-sm leading-relaxed text-ink-muted"
+                >
                     {items.length === 0
                         ? "This counter has not listed any items yet."
                         : "Try a different search or category."}
@@ -556,23 +563,18 @@
                 {/if}
             </div>
         {:else}
-            <div
-                class="space-y-6"
-                in:contentReveal={{ duration: 260 }}
-            >
+            <div class="space-y-6" in:contentReveal={{ duration: 260 }}>
                 {#each menuGroups as group, groupIndex}
-                    <section
-                        aria-labelledby={`menu-category-${groupIndex}`}
-                    >
+                    <section aria-labelledby={`menu-category-${groupIndex}`}>
                         <h2
                             id={`menu-category-${groupIndex}`}
-                            class="px-1 text-xs font-bold uppercase tracking-[0.08em] text-ink-muted"
+                            class="px-4 text-xs font-bold uppercase tracking-[0.08em] text-ink-muted"
                         >
                             {group.category}
                         </h2>
 
                         <div
-                            class={`mt-2.5 overflow-hidden rounded-[22px] border border-line bg-surface lg:grid lg:grid-cols-2 ${
+                            class={`mt-2.5 overflow-hidden rounded-3xl border border-line bg-surface lg:grid lg:grid-cols-2 ${
                                 group.unavailable ? "" : "shadow-card"
                             }`}
                         >
@@ -600,7 +602,7 @@
                                 >
                                     <div class="min-w-0 flex-1">
                                         <h3
-                                            class={`text-[15px] font-semibold leading-snug ${
+                                            class={`pr-4 text-[14px] font-bold leading-snug ${
                                                 soldOut
                                                     ? "text-ink-muted"
                                                     : "text-ink"
@@ -620,10 +622,10 @@
                                         {/if}
 
                                         <div
-                                            class="mt-1 flex flex-wrap items-baseline gap-x-2.5"
+                                            class="mt-1.5 flex flex-wrap items-baseline gap-x-2.5"
                                         >
                                             <span
-                                                class={`font-mono text-lg font-semibold tabular-nums ${
+                                                class={`font-sans text-sm font-semibold tabular-nums ${
                                                     soldOut
                                                         ? "text-ink-faint"
                                                         : "text-ink"

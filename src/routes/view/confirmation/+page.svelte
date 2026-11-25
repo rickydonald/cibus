@@ -716,7 +716,7 @@
 
 {#snippet counterMark(shopNo: number | null, name: string, onDark: boolean)}
     {#if shopNo}
-        <img src={helpers.mapStoreIcon(String(shopNo))} alt="" class="h-5 w-5" />
+        <img src={helpers.mapStoreIcon(String(shopNo))} onerror={helpers.useFallbackStoreIcon} alt="" class="h-5 w-5" />
     {:else}
         <span
             class={`text-xs font-bold ${onDark ? "text-white" : "text-primary-ink"}`}
@@ -907,6 +907,7 @@
                                     >
                                         <img
                                             src={helpers.mapStoreIcon(String(shopNo))}
+                                            onerror={helpers.useFallbackStoreIcon}
                                             alt=""
                                             class="h-[26px] w-[26px]"
                                         />
@@ -994,7 +995,6 @@
                                             {#each Array(3) as _}
                                                 <span
                                                     class="code-veil h-[72px] w-[38px] rounded-[10px] border border-dashed border-line-strong"
-                                                    style:corner-shape="round"
                                                 ></span>
                                             {/each}
                                         </div>
@@ -1018,7 +1018,6 @@
                                          screenshot freezes the clock. -->
                                     <div
                                         class="mt-3.5 rounded-[14px] bg-canvas px-3 pb-3 pt-[11px] text-left"
-                                        style:corner-shape="round"
                                     >
                                         <div
                                             class="flex items-center justify-between gap-2.5"

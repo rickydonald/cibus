@@ -1,5 +1,6 @@
 import { goto } from "$app/navigation";
 import { clearCachedEatRightProfile } from "#lib/client/eatright-profile.ts";
+import { connection } from "#lib/client/connection.svelte.ts";
 
 const EATRIGHT_CONNECT_ERROR_CODES = new Set([
     "eatright_session_missing",
@@ -27,7 +28,15 @@ export async function fetchEatRight(
     input: RequestInfo | URL,
     init?: RequestInit,
 ): Promise<Response> {
-    const response = await fetch(input, { ...init, cache: "no-store" });
+    let response: Response;
+    try {
+        response = await fetch(input, { ...init, cache: "no-store" });
+    } catch (error) {
+        // fetch rejects with TypeError only when no response arrived; aborts are DOMExceptions.
+        if (error instanceof TypeError) connection.reportNetworkError();
+        throw error;
+    }
+    connection.reportOk();
     if (response.status === 401) {
         const payload = await response.clone().json().catch(() => null) as {
             errorCode?: string;

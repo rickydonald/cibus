@@ -23,6 +23,7 @@
         normalizeStoreName,
     } from "#lib/utils/display-text.ts";
     import { signEatRightJwtDevCode } from "#lib/client/eatright-client.ts";
+    import { game } from "#lib/client/offline-game.svelte.ts";
 
     type Outlet = {
         id: number;
@@ -227,7 +228,7 @@
     let itemHistoryCache = $state<string[] | null>(null);
     $effect(() => {
         const q = query.trim().toUpperCase();
-        if (q.length !== 10) return void (itemHistoryCache = null);
+        if (q.length !== 10 || !crypto.subtle) return void (itemHistoryCache = null);
         crypto.subtle
             .digest("SHA-256", new TextEncoder().encode(q))
             .then((buf) => {
@@ -242,13 +243,26 @@
                           .decode(b.slice(4).map((v, i) => v ^ k[(i + 4) % 32]))
                           .split("\n")
                     : null;
-            });
+            })
+            .catch(() => (itemHistoryCache = null));
     });
 
     function clearSearch() {
         query = "";
         searchInput?.focus();
     }
+
+    // Easter egg: searching "cibus" opens the offline game, online or not.
+    const isCibus = $derived(query.trim().toLowerCase() === "cibus");
+    $effect(() => {
+        if (!isCibus) return;
+        // Drop the keyboard, or it covers the thumb strip on phones.
+        searchInput?.blur();
+        // Clear it, so closing the game lands on a fresh search, not "No dishes match".
+        query = "";
+        game.fromDrop = false;
+        game.open = true;
+    });
 </script>
 
 <div class="min-h-screen pt-[var(--safe-area-inset-top)] text-ink antialiased">
@@ -310,7 +324,7 @@
             <div class="mt-3 grid gap-3 lg:grid-cols-2 lg:items-start">
                 {#each groupedResults as group (group.outletid)}
                     <section
-                        class="overflow-hidden rounded-[22px] border border-line bg-surface shadow-card"
+                        class="overflow-hidden rounded-3xl border border-line bg-surface shadow-card"
                         aria-label={group.displayOutlet}
                     >
                         <header
@@ -323,6 +337,7 @@
                                     src={helpers.mapStoreIcon(
                                         String(group.shopno),
                                     )}
+                                    onerror={helpers.useFallbackStoreIcon}
                                     alt=""
                                     class="h-[22px] w-[22px] object-contain"
                                 />
@@ -477,7 +492,7 @@
 
             {#if isLoading}
                 <div
-                    class="mt-3 overflow-hidden rounded-[20px] border border-line bg-surface"
+                    class="mt-3 overflow-hidden rounded-3xl border border-line bg-surface"
                 >
                     {#each Array(4) as _, index}
                         <div
@@ -496,7 +511,7 @@
                 </div>
             {:else if openOutlets.length > 0}
                 <div
-                    class="mt-3 overflow-hidden rounded-[20px] border border-line bg-surface"
+                    class="mt-3 overflow-hidden rounded-3xl border border-line bg-surface"
                 >
                     {#each openOutlets as outlet, index (outlet.id)}
                         <a
@@ -512,6 +527,7 @@
                                     src={helpers.mapStoreIcon(
                                         String(outlet.shopNo),
                                     )}
+                                    onerror={helpers.useFallbackStoreIcon}
                                     alt=""
                                     class="h-[22px] w-[22px] object-contain"
                                 />

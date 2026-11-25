@@ -215,7 +215,7 @@
             <!-- Skeleton mirrors the grouped list below -->
             <div class="mt-6">
                 <div class="ml-4 h-3 w-20 animate-pulse rounded bg-line"></div>
-                <div class="card mt-2 overflow-hidden rounded-[22px]">
+                <div class="card mt-2 overflow-hidden">
                     {#each Array(4) as _, i}
                         {#if i > 0}
                             <div
@@ -294,7 +294,7 @@
             <div in:contentReveal={{ duration: 280 }}>
                 {#if filteredOrders.length === 0}
                     <div
-                        class="card mt-4 rounded-[22px] p-8 text-center text-xs font-medium text-ink-faint"
+                        class="card mt-4 p-8 text-center text-xs font-medium text-ink-faint"
                     >
                         No {activeFilter} orders yet.
                     </div>
@@ -304,7 +304,7 @@
                             <h2 class="section-label pl-4">{group.label}</h2>
 
                             <div
-                                class="card mt-2 overflow-hidden rounded-[22px]"
+                                class="card mt-2 overflow-hidden"
                             >
                                 {#each group.orders as order, i (order.order_no)}
                                     {@const price = splitPrice(

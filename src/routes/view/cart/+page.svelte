@@ -380,7 +380,6 @@
                         outletItems[0].outletid,
                     )}
                     <div
-                        style:corner-shape="round"
                         class="card overflow-hidden rounded-3xl"
                         out:collapse={{ duration: 320 }}
                         animate:flip={{ duration: 320 }}
@@ -390,13 +389,13 @@
                             class="flex items-center gap-3 border-b border-line/70 py-3 pl-3.5 pr-3"
                         >
                             <div
-                                style:corner-shape="round"
                                 class="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-xl bg-primary-soft"
                             >
                                 <img
                                     src={helpers.mapStoreIcon(
                                         String(outletItems[0].shopno),
                                     )}
+                                    onerror={helpers.useFallbackStoreIcon}
                                     alt={normalizeStoreName(outlet)}
                                     class="h-6.5 w-6.5 object-contain"
                                 />
@@ -533,7 +532,6 @@
 
                 <!-- Bill: per-counter amounts, total, and what the wallet covers -->
                 <section
-                    style:corner-shape="round"
                     class="card rounded-3xl px-4 pb-4 pt-3"
                     aria-labelledby="bill-title"
                 >

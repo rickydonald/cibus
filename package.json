@@ -41,7 +41,6 @@
 		"jsbarcode": "^3.12.3",
 		"luxon": "^3.7.2",
 		"npm": "^12.2.3",
-		"svelte-sonner": "^1.2.3",
-		"tailwindcss-corner-shape": "^1.4.6"
+		"svelte-sonner": "^1.2.3"
 	}
 }

@@ -1,5 +1,4 @@
 @import 'tailwindcss';
-@plugin "tailwindcss-corner-shape/presets/squircle";
 
 :root {
     --safe-area-inset-top: env(safe-area-inset-top, 0px);
@@ -91,15 +90,9 @@
     --font-mono: "Geist Mono", ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
 }
 
-/*
- * True circle / pill. The squircle preset rewrites every rounded-* class
- * (including rounded-full) to corner-shape: squircle, so genuinely circular
- * elements — spinners, dots, avatars, icon chips, pills — must use this
- * utility instead of rounded-full.
- */
+/* True circle / pill. */
 @utility rounded-circle {
     border-radius: 9999px;
-    corner-shape: round;
 }
 
 @layer components {

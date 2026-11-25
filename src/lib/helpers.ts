@@ -8,7 +8,11 @@ import ricebowl from "#lib/assets/outlet-icons/ricebowl.svg";
 import juice from "#lib/assets/outlet-icons/juice.svg";
 import chocolate_bar from "#lib/assets/outlet-icons/chocolate-bar.svg"
 
-const outletIcons: Record<string, string> = {
+const OUTLET_ICON_BASE_URL =
+    "https://rickydonald.github.io/shusseki-assets/cibus/outlet-icons";
+
+// Bundled icons, shown when the hosted icon cannot load.
+const fallbackIcons: Record<string, string> = {
     "1": momo,
     "2": fish,
     "3": hotpot,
@@ -20,8 +24,18 @@ const outletIcons: Record<string, string> = {
     "9": chocolate_bar,
 };
 
+/** Hosted icon for a counter, e.g. counter_3.svg, so icons change without a release. */
 function mapStoreIcon(shopNo: string): string {
-    return outletIcons[shopNo] ?? bun;
+    return `${OUTLET_ICON_BASE_URL}/counter-${encodeURIComponent(shopNo)}.svg`;
 }
 
-export default { mapStoreIcon };
+/** `onerror` handler for counter icons: swaps a failed hosted icon for the bundled one. */
+function useFallbackStoreIcon(event: Event) {
+    const img = event.currentTarget as HTMLImageElement;
+    const shopNo = img.src.match(/\/counter-([^/]+)\.svg$/)?.[1];
+    // Only hosted icons fall back, so a failing bundled icon cannot loop.
+    if (shopNo === undefined) return;
+    img.src = fallbackIcons[decodeURIComponent(shopNo)] ?? bun;
+}
+
+export default { mapStoreIcon, useFallbackStoreIcon };

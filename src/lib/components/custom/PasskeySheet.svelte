@@ -464,7 +464,6 @@
                         <div class="flex flex-col items-center px-4 pt-1 text-center">
                             <span
                                 class="relative grid h-14 w-14 place-items-center rounded-[20px] bg-primary-soft text-primary-ink"
-                                style:corner-shape="round"
                             >
                                 <FingerprintPatternIcon size={27} strokeWidth={1.7} />
                                 {#if hasPasskey}
@@ -506,7 +505,6 @@
                                 </div>
                                 <div
                                     class="overflow-hidden rounded-3xl border border-line bg-surface"
-                                    style:corner-shape="round"
                                 >
                                     {#each [0, 1, 2] as row (row)}
                                         <div
@@ -537,7 +535,6 @@
                             <div
                                 role="alert"
                                 class="flex flex-col items-center gap-3 rounded-3xl border border-danger/15 bg-danger-soft px-5 py-6 text-center"
-                                style:corner-shape="round"
                             >
                                 <span
                                     class="grid h-11 w-11 place-items-center rounded-circle bg-danger/10 text-danger"
@@ -621,7 +618,6 @@
                                 {#if passkeys.length === 0}
                                     <ul
                                         class="overflow-hidden rounded-3xl border border-line bg-surface"
-                                        style:corner-shape="round"
                                     >
                                         {#each BENEFITS as benefit, index (benefit.title)}
                                             <li
@@ -637,7 +633,6 @@
                                             >
                                                 <span
                                                     class="grid h-8 w-8 shrink-0 place-items-center rounded-[10px] bg-canvas text-ink-muted"
-                                                    style:corner-shape="round"
                                                 >
                                                     <benefit.icon size={16} />
                                                 </span>
@@ -659,7 +654,6 @@
                                 {:else}
                                     <div
                                         class="overflow-hidden rounded-3xl border border-line bg-surface"
-                                        style:corner-shape="round"
                                     >
                                         {#each passkeys as passkey, index (passkey.id)}
                                             {@const addedDate = formatPasskeyDateCompact(
@@ -1105,7 +1099,6 @@
         height: 2.5rem;
         flex-shrink: 0;
         border-radius: 0.75rem;
-        corner-shape: round;
         border: 1px solid color-mix(in srgb, var(--color-primary) 10%, transparent);
         background: var(--color-primary-soft);
         color: var(--color-primary-ink);
