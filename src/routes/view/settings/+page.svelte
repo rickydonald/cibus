@@ -280,6 +280,7 @@
             </MenuList>
         {/if}
     </div>
+    <p class="font-mono text-xs text-center text-gray-500">ER v2.0 | #VR1248</p>
 </div>
 
 <!-- Bottom Sheet: Change Password -->

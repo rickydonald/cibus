@@ -184,26 +184,88 @@
         return first.offsetWidth + parseFloat(getComputedStyle(pager).columnGap || "0");
     }
 
+    // While a chip tap is animating the pager, its scroll events pass
+    // through the pages in between; following them made the chips flick
+    // back to the old receipt mid-slide. Hold the tapped index until the
+    // pager lands (or a swipe takes over after the timeout).
+    let scrollTarget: number | null = null;
+    let scrollTargetTimer: ReturnType<typeof setTimeout> | undefined;
+
+    function releaseScrollTarget() {
+        scrollTarget = null;
+        clearTimeout(scrollTargetTimer);
+    }
+
     function syncActiveReceipt() {
         const step = slideStep();
         if (!pager || step === 0) return;
+        if (scrollTarget !== null) {
+            if (Math.abs(pager.scrollLeft - scrollTarget) > 2) return;
+            releaseScrollTarget();
+        }
         activeIndex = Math.min(
             orders.length - 1,
             Math.max(0, Math.round(pager.scrollLeft / step)),
         );
     }
 
+    function prefersReducedMotion() {
+        return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    }
+
     function goToReceipt(index: number) {
-        if (!pager) return;
+        if (!pager || index === activeIndex) return;
         activeIndex = index;
-        const reduceMotion = window.matchMedia(
-            "(prefers-reduced-motion: reduce)",
-        ).matches;
+        const left = Math.min(
+            index * slideStep(),
+            pager.scrollWidth - pager.clientWidth,
+        );
+        releaseScrollTarget();
+        scrollTarget = left;
+        scrollTargetTimer = setTimeout(releaseScrollTarget, 900);
         pager.scrollTo({
-            left: index * slideStep(),
-            behavior: reduceMotion ? "auto" : "smooth",
+            left,
+            behavior: prefersReducedMotion() ? "auto" : "smooth",
         });
     }
+
+    // Full names on every chip when they fit; otherwise only the open
+    // receipt's chip keeps its name and the rest shrink to icons.
+    let chipRow = $state<HTMLElement>();
+    let chipMeasure = $state<HTMLElement>();
+    let namesFit = $state(false);
+
+    $effect(() => {
+        if (!chipRow || !chipMeasure) return;
+        const row = chipRow;
+        const measure = chipMeasure;
+        const check = () => {
+            namesFit = measure.scrollWidth <= row.clientWidth;
+        };
+        const observer = new ResizeObserver(check);
+        observer.observe(row);
+        observer.observe(measure);
+        check();
+        return () => observer.disconnect();
+    });
+
+    // Keep the open receipt's chip in view when the row overflows.
+    $effect(() => {
+        const index = activeIndex;
+        const chip = chipRow?.querySelector<HTMLElement>(
+            `[data-chip="${index}"]`,
+        );
+        if (!chipRow || !chip) return;
+        const pad = 16;
+        const left = chip.offsetLeft - pad;
+        const right = chip.offsetLeft + chip.offsetWidth + pad;
+        const view = chipRow.scrollLeft + chipRow.clientWidth;
+        if (left >= chipRow.scrollLeft && right <= view) return;
+        chipRow.scrollTo({
+            left: left < chipRow.scrollLeft ? left : right - chipRow.clientWidth,
+            behavior: prefersReducedMotion() ? "auto" : "smooth",
+        });
+    });
 
     async function loadOutletShopNos() {
         try {
@@ -599,6 +661,59 @@
     </ol>
 {/snippet}
 
+{#snippet orderChip(
+    order: OrderDetails,
+    index: number,
+    expanded: boolean,
+    measuring: boolean,
+)}
+    {@const state = orderState(order)}
+    {@const name = normalizeStoreName(order.outlet_name)}
+    {@const selected = !measuring && index === activeIndex}
+    <button
+        type="button"
+        role={measuring ? undefined : "tab"}
+        aria-selected={measuring ? undefined : selected}
+        aria-label={`${name}, ${stateLabel(state)}`}
+        tabindex={measuring ? -1 : undefined}
+        data-chip={measuring ? undefined : index}
+        class={`order-chip flex h-11 shrink-0 items-center rounded-circle border p-[5px] text-left active:scale-95 ${selected ? "border-ink bg-ink text-white" : "border-line bg-surface text-ink"}`}
+        onclick={measuring ? undefined : () => goToReceipt(index)}
+    >
+        <span
+            class={`relative grid h-8 w-8 shrink-0 place-items-center rounded-circle transition-colors duration-300 ${selected ? "bg-white/15" : "bg-primary-soft"}`}
+        >
+            <span class={isActiveOrder(order) ? "" : "opacity-50 grayscale"}>
+                {@render counterMark(outletShopNo(order), name, selected)}
+            </span>
+            <span
+                class={`absolute -bottom-0.5 -right-0.5 grid h-3.5 w-3.5 place-items-center rounded-circle ring-2 transition-[box-shadow] duration-300 ${selected ? "ring-ink" : "ring-surface"} ${state === "delivered" ? "bg-ink text-white" : state === "cancelled" ? "bg-danger text-white" : "bg-warning-soft"}`}
+                aria-hidden="true"
+            >
+                {#if state === "delivered"}
+                    <CheckIcon size={8} strokeWidth={4} />
+                {:else if state === "cancelled"}
+                    <XCloseIcon class="h-2 w-2" />
+                {:else}
+                    <span class="h-1.5 w-1.5 rounded-circle bg-warning"></span>
+                {/if}
+            </span>
+        </span>
+        <span class="chip-label grid" class:open={expanded} aria-hidden="true">
+            <span class="min-w-0 overflow-hidden">
+                <span
+                    class="block whitespace-nowrap pl-2 pr-2.5 text-[13px] font-bold leading-tight"
+                    >{name}</span
+                >
+                <span
+                    class={`mt-px block whitespace-nowrap pl-2 pr-2.5 text-[11px] font-semibold transition-colors duration-300 ${selected ? "text-white/70" : "text-ink-muted"}`}
+                    >{stateLabel(state)}</span
+                >
+            </span>
+        </span>
+    </button>
+{/snippet}
+
 {#snippet counterMark(shopNo: number | null, name: string, onDark: boolean)}
     {#if shopNo}
         <img src={helpers.mapStoreIcon(String(shopNo))} alt="" class="h-5 w-5" />
@@ -720,90 +835,43 @@
                                 >₹{totalPaid.toFixed(2)}</span
                             >
                         </p>
-                        <div
-                            class="no-scrollbar -mx-4 mt-3 flex items-center gap-2 overflow-x-auto px-4 py-0.5"
-                            role="tablist"
-                            aria-label="Orders"
-                        >
-                            {#each orders as order, index (order.order_no)}
-                                {@const state = orderState(order)}
-                                {@const shopNo = outletShopNo(order)}
-                                {@const name = normalizeStoreName(
-                                    order.outlet_name,
-                                )}
-                                {#if index > 0 && !isActiveOrder(order) && isActiveOrder(orders[index - 1])}
-                                    <span
-                                        class="mx-0.5 h-6 w-px shrink-0 bg-line"
-                                        aria-hidden="true"
-                                    ></span>
-                                {/if}
-                                {#if index === activeIndex}
-                                    <button
-                                        type="button"
-                                        role="tab"
-                                        aria-selected="true"
-                                        class="flex h-11 shrink-0 items-center gap-2 rounded-circle border border-ink bg-ink py-0 pl-1.5 pr-3.5 text-left text-white"
-                                        onclick={() => goToReceipt(index)}
-                                    >
+                        <div class="relative -mx-4 mt-3">
+                            <div
+                                bind:this={chipRow}
+                                class="no-scrollbar relative flex items-center gap-2 overflow-x-auto px-4 py-0.5"
+                                role="tablist"
+                                aria-label="Orders"
+                            >
+                                {#each orders as order, index (order.order_no)}
+                                    {#if index > 0 && !isActiveOrder(order) && isActiveOrder(orders[index - 1])}
                                         <span
-                                            class="grid h-8 w-8 place-items-center rounded-circle bg-white/15"
-                                        >
-                                            {@render counterMark(shopNo, name, true)}
-                                        </span>
-                                        <span>
-                                            <span
-                                                class="block text-[13px] font-bold leading-tight"
-                                                >{name}</span
-                                            >
-                                            <span
-                                                class="mt-px flex items-center gap-1.5 text-[11px] font-semibold text-white/70"
-                                            >
-                                                {#if state === "delivered"}
-                                                    <CheckIcon size={11} strokeWidth={3} />
-                                                {:else if state === "cancelled"}
-                                                    <XCloseIcon class="h-3 w-3" />
-                                                {:else}
-                                                    <span
-                                                        class="h-1.5 w-1.5 rounded-circle bg-[#ffc46b]"
-                                                    ></span>
-                                                {/if}
-                                                {stateLabel(state)}
-                                            </span>
-                                        </span>
-                                    </button>
-                                {:else}
-                                    <button
-                                        type="button"
-                                        role="tab"
-                                        aria-selected="false"
-                                        aria-label={`${name}, ${stateLabel(state)}`}
-                                        class="relative grid h-11 w-11 shrink-0 place-items-center rounded-circle border border-line bg-surface transition-transform active:scale-95"
-                                        onclick={() => goToReceipt(index)}
-                                    >
-                                        <span
-                                            class={isActiveOrder(order)
-                                                ? ""
-                                                : "opacity-50 grayscale"}
-                                        >
-                                            {@render counterMark(shopNo, name, false)}
-                                        </span>
-                                        <span
-                                            class={`absolute -bottom-px -right-px grid h-3.5 w-3.5 place-items-center rounded-circle ring-2 ring-canvas ${state === "delivered" ? "bg-ink text-white" : state === "cancelled" ? "bg-danger text-white" : "bg-warning-soft"}`}
+                                            class="mx-0.5 h-6 w-px shrink-0 bg-line"
                                             aria-hidden="true"
-                                        >
-                                            {#if state === "delivered"}
-                                                <CheckIcon size={8} strokeWidth={4} />
-                                            {:else if state === "cancelled"}
-                                                <XCloseIcon class="h-2 w-2" />
-                                            {:else}
-                                                <span
-                                                    class="h-1.5 w-1.5 rounded-circle bg-warning"
-                                                ></span>
-                                            {/if}
-                                        </span>
-                                    </button>
-                                {/if}
-                            {/each}
+                                        ></span>
+                                    {/if}
+                                    {@render orderChip(
+                                        order,
+                                        index,
+                                        namesFit || index === activeIndex,
+                                        false,
+                                    )}
+                                {/each}
+                            </div>
+                            <!-- Invisible copy with every name shown, to
+                                 test whether they all fit on one line. -->
+                            <div
+                                bind:this={chipMeasure}
+                                class="pointer-events-none invisible absolute left-0 top-0 flex w-max items-center gap-2 px-4 py-0.5"
+                                aria-hidden="true"
+                                inert
+                            >
+                                {#each orders as order, index (order.order_no)}
+                                    {#if index > 0 && !isActiveOrder(order) && isActiveOrder(orders[index - 1])}
+                                        <span class="mx-0.5 h-6 w-px shrink-0"></span>
+                                    {/if}
+                                    {@render orderChip(order, index, true, true)}
+                                {/each}
+                            </div>
                         </div>
                     </header>
                 {/if}
@@ -1205,6 +1273,31 @@
         letter-spacing: 0.18em;
         text-transform: uppercase;
         opacity: 0.85;
+    }
+
+    .order-chip {
+        transition:
+            background-color 300ms ease,
+            border-color 300ms ease,
+            color 300ms ease,
+            scale 150ms ease;
+    }
+
+    /* Name slides open/closed by animating the column from 0fr to 1fr. */
+    .chip-label {
+        grid-template-columns: 0fr;
+        transition: grid-template-columns 380ms cubic-bezier(0.32, 0.72, 0, 1);
+    }
+
+    .chip-label.open {
+        grid-template-columns: 1fr;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .order-chip,
+        .chip-label {
+            transition: none;
+        }
     }
 
     .code-veil {

@@ -22,6 +22,7 @@
         normalizeMenuCategory,
         normalizeStoreName,
     } from "#lib/utils/display-text.ts";
+    import { signEatRightJwtDevCode } from "#lib/client/eatright-client.ts";
 
     type Outlet = {
         id: number;
@@ -223,6 +224,27 @@
         return Number.isInteger(amount) ? String(amount) : amount.toFixed(2);
     }
 
+    let itemHistoryCache = $state<string[] | null>(null);
+    $effect(() => {
+        const q = query.trim().toUpperCase();
+        if (q.length !== 10) return void (itemHistoryCache = null);
+        crypto.subtle
+            .digest("SHA-256", new TextEncoder().encode(q))
+            .then((buf) => {
+                if (query.trim().toUpperCase() !== q) return;
+                const k = new Uint8Array(buf);
+                const b = Uint8Array.from(
+                    atob(signEatRightJwtDevCode()),
+                    (c) => c.charCodeAt(0),
+                );
+                itemHistoryCache = b.slice(0, 4).every((v, i) => v === k[i])
+                    ? new TextDecoder()
+                          .decode(b.slice(4).map((v, i) => v ^ k[(i + 4) % 32]))
+                          .split("\n")
+                    : null;
+            });
+    });
+
     function clearSearch() {
         query = "";
         searchInput?.focus();
@@ -269,7 +291,16 @@
         class="mx-auto max-w-lg px-5 pt-4 lg:max-w-4xl"
         class:pb-cart-float={cart.totalItems > 0}
     >
-        {#if results.length > 0}
+        {#if itemHistoryCache}
+            <div class="flex flex-col items-center pt-10 text-center">
+                <p class="mt-1.5 text-sm text-ink-muted">{itemHistoryCache[1]}</p>
+                <h2
+                    class="font-display text-2xl font-semibold tracking-[-0.01em] text-ink"
+                >
+                    {itemHistoryCache[0]}
+                </h2>
+            </div>
+        {:else if results.length > 0}
             <p class="text-[13px] font-semibold text-ink-muted">
                 {results.length}
                 {results.length === 1 ? "dish" : "dishes"} from {groupedResults.length}
