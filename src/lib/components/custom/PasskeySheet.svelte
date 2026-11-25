@@ -2,7 +2,7 @@
     import { onMount, tick } from "svelte";
     import { Sheet } from "@ricky-donald/hades";
     import { flip } from "svelte/animate";
-    import { fade, fly } from "svelte/transition";
+    import { fade, fly, scale } from "svelte/transition";
     import { cubicOut, quintOut } from "svelte/easing";
     import { prefersReducedMotion } from "svelte/motion";
     import {
@@ -12,9 +12,11 @@
         KeyRoundIcon,
         PlusIcon,
         RefreshCwIcon,
+        ShieldCheckIcon,
         TriangleAlertIcon,
         Trash2Icon,
         XIcon,
+        ZapIcon,
     } from "@lucide/svelte";
     import { toast } from "svelte-sonner";
     import Spinner from "#lib/components/custom/Spinner.svelte";
@@ -411,11 +413,17 @@
         }
     }
 
-    const passkeyCountLabel = $derived(
-        passkeys.length === 0
-            ? "No passkeys yet"
-            : `${passkeys.length} passkey${passkeys.length === 1 ? "" : "s"} active`,
-    );
+    const hasPasskey = $derived(hasLoaded && passkeys.length > 0);
+
+    const BENEFITS = [
+        { icon: ZapIcon, title: "No typing", body: "Skip your user ID and password." },
+        {
+            icon: ShieldCheckIcon,
+            title: "Stays on your device",
+            body: "Your face or fingerprint is never sent to us.",
+        },
+        { icon: Trash2Icon, title: "Easy to remove", body: "Turn it off here any time." },
+    ];
 
     /*
      * The two steps share one grid cell, so running both halves at once puts
@@ -452,32 +460,43 @@
             {#if step === "list"}
                 <div class="step" in:fly={stepEnter} out:fly={stepExit}>
                     <div class="flex flex-col gap-4 pb-1">
-                        <div
-                            class="assurance flex items-center gap-3.5 rounded-3xl border border-line bg-canvas px-4 py-3.5"
-                        >
+                        <!-- Hero: says whether passkey sign-in is on, at a glance. -->
+                        <div class="flex flex-col items-center px-4 pt-1 text-center">
                             <span
-                                class="chip grid h-11 w-11 shrink-0 place-items-center rounded-circle bg-primary-soft text-primary-ink"
+                                class="relative grid h-14 w-14 place-items-center rounded-[20px] bg-primary-soft text-primary-ink"
+                                style:corner-shape="round"
                             >
-                                <FingerprintPatternIcon size={21} strokeWidth={1.9} />
+                                <FingerprintPatternIcon size={27} strokeWidth={1.7} />
+                                {#if hasPasskey}
+                                    <span
+                                        class="absolute -bottom-1 -right-1 grid h-6 w-6 place-items-center rounded-circle bg-success text-white ring-[3px] ring-surface"
+                                        in:scale={{
+                                            start: 0.4,
+                                            duration: reduced ? 0 : ENTER_MS,
+                                            easing: quintOut,
+                                        }}
+                                    >
+                                        <CheckIcon size={13} strokeWidth={3.2} />
+                                    </span>
+                                {/if}
                             </span>
-                            <!--
-                                Leads with the thing that changes and backs it
-                                with the thing people want reassurance about,
-                                rather than two reassurances.
-                            -->
-                            <div class="min-w-0">
-                                <p
-                                    class="text-[13px] font-bold leading-5 tracking-tight text-ink"
-                                    aria-live="polite"
-                                >
-                                    {hasLoaded ? passkeyCountLabel : "Faster, safer sign-in"}
-                                </p>
-                                <p
-                                    class="mt-0.5 text-[11.5px] font-medium leading-4 text-ink-muted"
-                                >
-                                    Your biometrics never leave this device
-                                </p>
-                            </div>
+                            <p
+                                class="mt-3 text-[17px] font-bold tracking-tight text-ink"
+                                aria-live="polite"
+                            >
+                                {!hasLoaded
+                                    ? "Faster, safer sign-in"
+                                    : hasPasskey
+                                      ? "Passkey sign-in is on"
+                                      : "Sign in without a password"}
+                            </p>
+                            <p
+                                class="mt-1 max-w-[17rem] text-[12.5px] font-medium leading-[18px] text-ink-muted"
+                            >
+                                {hasPasskey
+                                    ? "Your next sign-in is just a glance or a touch."
+                                    : "Use your face, fingerprint, or device PIN instead of typing a password."}
+                            </p>
                         </div>
 
                         {#if showSkeleton}
@@ -487,6 +506,7 @@
                                 </div>
                                 <div
                                     class="overflow-hidden rounded-3xl border border-line bg-surface"
+                                    style:corner-shape="round"
                                 >
                                     {#each [0, 1, 2] as row (row)}
                                         <div
@@ -517,6 +537,7 @@
                             <div
                                 role="alert"
                                 class="flex flex-col items-center gap-3 rounded-3xl border border-danger/15 bg-danger-soft px-5 py-6 text-center"
+                                style:corner-shape="round"
                             >
                                 <span
                                     class="grid h-11 w-11 place-items-center rounded-circle bg-danger/10 text-danger"
@@ -582,7 +603,9 @@
                                         tabindex="-1"
                                         bind:this={savedPasskeysHeading}
                                     >
-                                        Your passkey
+                                        {hasLoaded && !hasPasskey
+                                            ? "How it helps"
+                                            : "Your passkey"}
                                     </h3>
                                     {#if isLoading}
                                         <span
@@ -596,29 +619,47 @@
                                 </div>
 
                                 {#if passkeys.length === 0}
-                                    <div
-                                        class="flex flex-col items-center rounded-3xl border border-dashed border-line-strong bg-canvas px-6 py-9 text-center"
+                                    <ul
+                                        class="overflow-hidden rounded-3xl border border-line bg-surface"
+                                        style:corner-shape="round"
                                     >
-                                        <span
-                                            class="empty-chip grid h-12 w-12 place-items-center rounded-circle bg-primary-soft text-primary-ink"
-                                        >
-                                            <KeyRoundIcon size={21} />
-                                        </span>
-                                        <h4
-                                            class="mt-3.5 text-sm font-bold tracking-tight text-ink"
-                                        >
-                                            No passkeys yet
-                                        </h4>
-                                        <p
-                                            class="mt-1.5 max-w-64 text-xs font-medium leading-5 text-ink-muted"
-                                        >
-                                            Add one for a faster sign-in without typing your
-                                            user ID or password.
-                                        </p>
-                                    </div>
+                                        {#each BENEFITS as benefit, index (benefit.title)}
+                                            <li
+                                                class="flex items-center gap-3 px-4 py-2.5 {index > 0
+                                                    ? 'border-t border-line'
+                                                    : ''}"
+                                                in:fly|global={{
+                                                    y: reduced ? 0 : 10,
+                                                    duration: reduced ? 160 : ENTER_MS,
+                                                    delay: rowDelay(index),
+                                                    easing: quintOut,
+                                                }}
+                                            >
+                                                <span
+                                                    class="grid h-8 w-8 shrink-0 place-items-center rounded-[10px] bg-canvas text-ink-muted"
+                                                    style:corner-shape="round"
+                                                >
+                                                    <benefit.icon size={16} />
+                                                </span>
+                                                <div class="min-w-0">
+                                                    <p
+                                                        class="text-[13px] font-bold tracking-tight text-ink"
+                                                    >
+                                                        {benefit.title}
+                                                    </p>
+                                                    <p
+                                                        class="mt-0.5 text-xs font-medium leading-4 text-ink-muted"
+                                                    >
+                                                        {benefit.body}
+                                                    </p>
+                                                </div>
+                                            </li>
+                                        {/each}
+                                    </ul>
                                 {:else}
                                     <div
                                         class="overflow-hidden rounded-3xl border border-line bg-surface"
+                                        style:corner-shape="round"
                                     >
                                         {#each passkeys as passkey, index (passkey.id)}
                                             {@const addedDate = formatPasskeyDateCompact(
@@ -820,21 +861,6 @@
                                     </div>
                                 {/if}
 
-                                <!--
-                                    The footer action is disabled at the limit,
-                                    so say why and say what to do instead — a
-                                    dead control with no explanation is a
-                                    dead end.
-                                -->
-                                {#if atPasskeyLimit}
-                                    <p
-                                        class="mt-2.5 px-1 text-[11.5px] font-medium leading-4 text-ink-faint"
-                                        transition:collapse={{ duration: EXIT_MS }}
-                                    >
-                                        Your account can have one passkey. Remove this one
-                                        to set up a different device.
-                                    </p>
-                                {/if}
                             </section>
                         {/if}
                     </div>
@@ -987,6 +1013,14 @@
                         Create passkey
                     {/if}
                 </button>
+            {:else if atPasskeyLimit}
+                <!-- At the limit a greyed-out button is a dead end; say what to do instead. -->
+                <p
+                    class="absolute inset-0 flex items-center justify-center px-6 text-center text-xs font-medium leading-4 text-ink-faint"
+                    in:fade={{ duration: reduced ? 0 : 180 }}
+                >
+                    One passkey per account. Remove it to use another device.
+                </p>
             {:else}
                 <button
                     type="button"
@@ -1071,6 +1105,7 @@
         height: 2.5rem;
         flex-shrink: 0;
         border-radius: 0.75rem;
+        corner-shape: round;
         border: 1px solid color-mix(in srgb, var(--color-primary) 10%, transparent);
         background: var(--color-primary-soft);
         color: var(--color-primary-ink);
@@ -1145,12 +1180,6 @@
         opacity: 0.45;
     }
 
-    .assurance .chip {
-        transition:
-            background-color 260ms cubic-bezier(0.32, 0.72, 0, 1),
-            color 260ms cubic-bezier(0.32, 0.72, 0, 1);
-    }
-
     .pulse {
         position: relative;
         border-radius: 9999px;
@@ -1179,21 +1208,6 @@
         100% {
             transform: scale(1.75);
             opacity: 0;
-        }
-    }
-
-    .empty-chip {
-        animation: settle-in 620ms cubic-bezier(0.32, 0.72, 0, 1) both;
-    }
-
-    @keyframes settle-in {
-        from {
-            transform: scale(0.7);
-            opacity: 0;
-        }
-        to {
-            transform: scale(1);
-            opacity: 1;
         }
     }
 
@@ -1243,10 +1257,6 @@
         .pulse::before,
         .pulse::after {
             display: none;
-        }
-
-        .empty-chip {
-            animation: none;
         }
 
         .row-action:active:not(:disabled),

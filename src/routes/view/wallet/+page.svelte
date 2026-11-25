@@ -409,13 +409,13 @@
     <div class="px-4 max-w-md mx-auto pt-4 lg:max-w-lg">
         <!-- Balance hero -->
         <section
-            class="relative overflow-hidden rounded-[28px] bg-primary text-white shadow-float"
+            style:corner-shape="round" class="relative overflow-hidden rounded-3xl bg-primary text-white shadow-float"
         >
             <div
                 class="absolute inset-0 bg-[radial-gradient(circle_at_15%_0%,rgba(255,255,255,0.1),transparent_45%),radial-gradient(circle_at_100%_100%,rgba(255,255,255,0.06),transparent_40%)]"
             ></div>
             <div
-                class="pointer-events-none absolute inset-0 rounded-[28px] ring-1 ring-inset ring-white/10"
+                style:corner-shape="round" class="pointer-events-none absolute inset-0 rounded-3xl ring-1 ring-inset ring-white/10"
             ></div>
 
             <div
@@ -429,7 +429,7 @@
 
                 {#if isLoading}
                     <div
-                        class="mt-3 h-13 w-44 animate-pulse rounded-2xl bg-white/10"
+                        style:corner-shape="round" class="mt-3 h-13 w-44 animate-pulse rounded-2xl bg-white/10"
                     ></div>
                 {:else}
                     <div class="mt-3 flex items-baseline font-mono tabular-nums">
@@ -474,7 +474,7 @@
         <section class="mt-6">
             <h2 class="section-label pl-4">Add Money</h2>
 
-            <div class="card mt-2 rounded-[22px] p-5">
+            <div style:corner-shape="round" class="card mt-2 p-5">
                 <!-- <div class="flex items-center justify-between px-1">
                     <label
                         for="money_input"
@@ -486,7 +486,7 @@
 
                 <label
                     for="money_input"
-                    class="mt-2 flex cursor-text items-center gap-2 rounded-2xl border border-line bg-canvas px-4 py-3.5 transition-all focus-within:border-primary focus-within:bg-surface focus-within:ring-2 focus-within:ring-primary/15"
+                    style:corner-shape="round" class="mt-2 flex cursor-text items-center gap-2 rounded-[20px] border border-line bg-canvas px-4 py-3.5 transition-all focus-within:border-primary focus-within:bg-surface focus-within:ring-2 focus-within:ring-primary/15"
                 >
                     <span class="text-2xl font-semibold text-ink-faint">₹</span>
                     <input
@@ -534,7 +534,7 @@
 
                 {#if pendingPayment}
                     <div
-                        class="mt-4 rounded-2xl border border-warning/20 bg-warning/10 p-4"
+                        style:corner-shape="round" class="mt-4 rounded-[20px] border border-warning/20 bg-warning/10 p-4"
                         role="status"
                     >
                         <p class="text-sm font-semibold text-ink">
@@ -593,7 +593,7 @@
             <h2 class="section-label pl-4">Wallet Transactions</h2>
 
             {#if isLoading}
-                <div class="card mt-2 overflow-hidden rounded-[22px]">
+                <div style:corner-shape="round" class="card mt-2 overflow-hidden">
                     {#each Array(3) as _, i}
                         {#if i > 0}
                             <div
@@ -617,12 +617,12 @@
                 </div>
             {:else if transactions.length === 0}
                 <div
-                    class="card mt-2 rounded-[22px] p-8 text-center text-xs font-medium text-ink-faint"
+                    style:corner-shape="round" class="card mt-2 p-8 text-center text-xs font-medium text-ink-faint"
                 >
                     No transactions recorded yet.
                 </div>
             {:else}
-                <div class="card mt-2 overflow-hidden rounded-[22px]">
+                <div style:corner-shape="round" class="card mt-2 overflow-hidden">
                     {#each transactions as tx, i}
                         {@const parsedAmount = splitPrice(tx.amount)}
                         {@const parsedBalance = splitPrice(tx.balance)}

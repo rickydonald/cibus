@@ -1,7 +1,7 @@
 <script lang="ts">
     import ContentWrapper from "#lib/components/ui/ContentWrapper.svelte";
     import MainContainer from "#lib/components/ui/MainContainer.svelte";
-    import { ChevronRightIcon } from "@untitled-theme/icons-svelte";
+    import { ChevronRightIcon, XCloseIcon } from "@untitled-theme/icons-svelte";
 
     import { goto } from "$app/navigation";
     import { onMount } from "svelte";
@@ -19,7 +19,8 @@
 
     import FloatingCartBar from "#lib/components/custom/FloatingCartBar.svelte";
     import Spinner from "#lib/components/custom/Spinner.svelte";
-    import { Plus, Search, Settings } from "@lucide/svelte";
+    import { MessageSquareText, Plus, Search, Settings } from "@lucide/svelte";
+    import { slide } from "svelte/transition";
     import helpers from "#lib/helpers.ts";
     import {
         greetingName,
@@ -90,9 +91,27 @@
         }
     }
 
+    // Once closed (or opened), the feedback prompt stays gone on this device.
+    const FEEDBACK_PROMPT_KEY = "kairos:eatright:feedback-prompt-dismissed";
+    let showFeedbackPrompt = $state(false);
+
+    function dismissFeedbackPrompt() {
+        showFeedbackPrompt = false;
+        try {
+            localStorage.setItem(FEEDBACK_PROMPT_KEY, "1");
+        } catch {
+            // Storage blocked: it just hides for this visit.
+        }
+    }
+
     onMount(() => {
         cachedProfile = getCachedEatRightProfile();
         getAccountDetails();
+        try {
+            showFeedbackPrompt = localStorage.getItem(FEEDBACK_PROMPT_KEY) !== "1";
+        } catch {
+            showFeedbackPrompt = false;
+        }
     });
 
     // iOS opens the keyboard only for focus() inside the tap, so focus a hidden
@@ -398,6 +417,42 @@
                         {/if}
                     </div>
                 </div>
+
+                <!-- Feedback prompt: one quiet line, gone for good once closed -->
+                {#if showFeedbackPrompt}
+                    <div
+                        class="mt-4 px-5 max-w-md mx-auto lg:max-w-2xl"
+                        out:slide={{ duration: 220 }}
+                    >
+                        <div
+                            class="flex items-center gap-1 rounded-circle border border-line bg-surface py-1 pl-1 pr-1"
+                        >
+                            <a
+                                href="/view/feedback"
+                                onclick={dismissFeedbackPrompt}
+                                class="flex min-w-0 flex-1 items-center gap-2.5 rounded-circle py-1.5 pl-1.5 pr-2 text-sm transition-transform active:scale-[0.99]"
+                            >
+                                <span
+                                    class="grid h-8 w-8 shrink-0 place-items-center rounded-circle bg-primary-soft text-primary-ink"
+                                >
+                                    <MessageSquareText size={16} />
+                                </span>
+                                <span class="min-w-0 truncate font-medium text-ink-muted">
+                                    Got a minute?
+                                    <span class="font-semibold text-primary-ink">Share feedback</span>
+                                </span>
+                            </a>
+                            <button
+                                type="button"
+                                class="grid h-9 w-9 shrink-0 place-items-center rounded-circle text-ink-faint transition-colors hover:bg-canvas hover:text-ink"
+                                aria-label="Dismiss feedback prompt"
+                                onclick={dismissFeedbackPrompt}
+                            >
+                                <XCloseIcon class="h-4 w-4" />
+                            </button>
+                        </div>
+                    </div>
+                {/if}
             </ContentWrapper>
         </div>
 
