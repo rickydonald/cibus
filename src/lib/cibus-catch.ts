@@ -27,16 +27,16 @@ export function catchPoints(kind: DropKind, combo: number): number {
 
 /**
  * Seconds a drop takes to fall to the plate. Time, not px/s, so every screen
- * height plays the same: 2.4s at the start, 1.2s at full speed (after 40s).
+ * height plays the same: 1.8s at the start, 0.9s at full speed (after 30s).
  */
 export function fallTime(elapsedSec: number): number {
-    return Math.max(1.2, 2.4 - elapsedSec * 0.03);
+    return Math.max(0.9, 1.8 - elapsedSec * 0.03);
 }
 
 /**
- * Milliseconds until the next drop. Never under 480ms: at full speed that keeps
+ * Milliseconds until the next drop. Never under 360ms: at full speed that keeps
  * drops 40% of the screen apart, so two never land together.
  */
 export function spawnGap(elapsedSec: number): number {
-    return Math.max(480, 850 - elapsedSec * 8);
+    return Math.max(360, 700 - elapsedSec * 10);
 }

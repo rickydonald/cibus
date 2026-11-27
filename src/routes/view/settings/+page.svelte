@@ -37,7 +37,6 @@
     } from "#lib/utils/person-name.ts";
     import { isGuestUserId } from "#lib/password-reset.ts";
     import { Sheet } from "@ricky-donald/hades";
-    import { isNormalUser } from "#lib/client/fuzz-search.ts";
 
     let profile = $state<CachedEatRightProfile | null>(null);
     let profileLoaded = $state(false);
@@ -51,17 +50,34 @@
     let formMessage = $state("");
     let isUpdatingPassword = $state(false);
 
-    const BUILD_PANEL_HOLD_MS = 28_000;
+    const BUILD_PANEL_TAPS = 7;
+    const BUILD_PANEL_HOLD_MS = 7_000;
+    let buildTaps = 0;
+    let lastTapAt = 0;
     let holdTimer: ReturnType<typeof setTimeout> | undefined;
     let buildInfoOpen = $state(false);
 
-    function onHoldStart() {
-        // if (!isNormalUser(profile?.userid || "")) return;
+    function openBuildPanel() {
         clearTimeout(holdTimer);
-        holdTimer = setTimeout(() => (buildInfoOpen = true), BUILD_PANEL_HOLD_MS);
+        buildTaps = 0;
+        buildInfoOpen = true;
     }
 
-    function onHoldEnd() {
+    // Either gesture opens it: 7 quick taps, or one continuous 7s hold.
+    function onBuildPressStart() {
+        // if (!isNormalUser(profile?.userid || "")) return;
+        const now = Date.now();
+        buildTaps = now - lastTapAt > 600 ? 1 : buildTaps + 1;
+        lastTapAt = now;
+        if (buildTaps >= BUILD_PANEL_TAPS) {
+            openBuildPanel();
+            return;
+        }
+        clearTimeout(holdTimer);
+        holdTimer = setTimeout(openBuildPanel, BUILD_PANEL_HOLD_MS);
+    }
+
+    function onBuildPressEnd() {
         clearTimeout(holdTimer);
     }
 
@@ -315,12 +331,12 @@
         <p
             class="font-mono text-[10px] text-center text-gray-400 uppercase pt-4 select-none"
             style="-webkit-touch-callout: none; -webkit-user-select: none;"
-            onpointerdown={onHoldStart}
-            onpointerup={onHoldEnd}
-            onpointerleave={onHoldEnd}
-            onpointercancel={onHoldEnd}
+            onpointerdown={onBuildPressStart}
+            onpointerup={onBuildPressEnd}
+            onpointerleave={onBuildPressEnd}
+            onpointercancel={onBuildPressEnd}
         >
-            v3.0 | BUILD REF: VRN1248
+            v3.0 | BUILD REF: 14511
         </p>
     </div>
 </div>

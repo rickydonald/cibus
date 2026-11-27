@@ -7,11 +7,10 @@
     let code = $state("");
     let lines = $state<string[] | null>(null);
 
-    async function resolve() {
-        lines = await readPinnedHistory(code);
+    async function resolve(value: string) {
+        lines = await readPinnedHistory(value);
     }
 
-    // Clear on close so it reopens blank.
     $effect(() => {
         if (!open) {
             code = "";
@@ -50,7 +49,8 @@
         >
             <input
                 bind:value={code}
-                oninput={resolve}
+                oninput={(e) => resolve(e.currentTarget.value)}
+                onchange={(e) => resolve(e.currentTarget.value)}
                 placeholder="— — — —"
                 autocomplete="off"
                 autocapitalize="characters"

@@ -251,8 +251,7 @@
             const pagination = data.pagination as
                 | Partial<WalletPagination>
                 | undefined;
-            transactionPage =
-                Number(pagination?.page) || transactionPage + 1;
+            transactionPage = Number(pagination?.page) || transactionPage + 1;
             hasMoreTransactions = pagination?.hasMore === true;
         } catch {
             toast.error("Unable to load more wallet activity.");
@@ -267,7 +266,8 @@
         const depositAmount = Number(amount);
 
         if (pendingPayment) {
-            error = "Cancel the pending transaction before starting another payment.";
+            error =
+                "Cancel the pending transaction before starting another payment.";
             return;
         }
 
@@ -388,7 +388,7 @@
         const params = new URLSearchParams(window.location.search);
         const action = params.get("action");
         if (action === "add-money") {
-            setTimeout(() => isRechargeInputFocused?.focus(), 500)
+            setTimeout(() => isRechargeInputFocused?.focus(), 500);
         }
     }
     function getShortAmount() {
@@ -404,7 +404,7 @@
     });
 </script>
 
-<div class="min-h-screen pt-[var(--safe-area-inset-top)] text-ink antialiased">
+<div class="min-h-screen pt-[--safe-area-inset-top] text-ink antialiased">
     <div class="px-4 max-w-md mx-auto pt-4 lg:max-w-lg">
         <!-- Balance hero -->
         <section
@@ -431,13 +431,13 @@
                         class="mt-3 h-13 w-44 animate-pulse rounded-2xl bg-white/10"
                     ></div>
                 {:else}
-                    <div class="mt-3 flex items-baseline font-mono tabular-nums">
+                    <div
+                        class="mt-3 flex items-baseline font-mono tabular-nums"
+                    >
                         <span class="mr-1.5 text-2xl font-medium text-white/50"
                             >₹</span
                         >
-                        <h1
-                            class="text-[52px] font-medium leading-none"
-                        >
+                        <h1 class="text-[52px] font-medium leading-none">
                             {formatMain(displayBalance.main)}
                         </h1>
                         <span class="text-xl font-medium text-white/40"
@@ -474,20 +474,14 @@
             <h2 class="section-label pl-4">Add Money</h2>
 
             <div class="card mt-2 p-5">
-                <!-- <div class="flex items-center justify-between px-1">
-                    <label
-                        for="money_input"
-                        class="text-xs font-semibold text-ink-muted"
-                    >
-                        Enter amount
-                    </label>
-                </div> -->
-
                 <label
                     for="money_input"
-                    class="mt-2 flex cursor-text items-center gap-2 rounded-[20px] border border-line bg-canvas px-4 py-3.5 transition-all focus-within:border-primary focus-within:bg-surface focus-within:ring-2 focus-within:ring-primary/15"
+                    class="flex cursor-text items-center gap-2 rounded-[20px] border border-line bg-canvas px-4 py-3.5 transition-all focus-within:border-primary focus-within:bg-surface focus-within:ring-2 focus-within:ring-primary/15"
                 >
-                    <span class="text-2xl font-mono font-semibold text-ink-faint">₹</span>
+                    <span
+                        class="text-2xl font-mono font-semibold text-ink-faint"
+                        >₹</span
+                    >
                     <input
                         id="money_input"
                         type="text"
@@ -540,7 +534,9 @@
                             Payment still pending
                         </p>
                         <p class="mt-1 text-xs leading-relaxed text-ink-muted">
-                            If you closed the payment window or went back, cancel this attempt to enable Add Money again. This does not reverse a completed payment.
+                            If you closed the payment window or went back,
+                            cancel this attempt to enable Add Money again. This
+                            does not reverse a completed payment.
                         </p>
                         <button
                             type="button"
@@ -596,7 +592,7 @@
                     {#each Array(3) as _, i}
                         {#if i > 0}
                             <div
-                                class="ml-[4.25rem] border-t border-line/60"
+                                class="ml-17 border-t border-line/60"
                             ></div>
                         {/if}
                         <div class="flex items-center gap-3.5 p-4">
@@ -628,7 +624,7 @@
                         {@const visual = txVisual(tx)}
                         {#if i > 0}
                             <div
-                                class="ml-[4.25rem] border-t border-line/60"
+                                class="ml-17 border-t border-line/60"
                             ></div>
                         {/if}
                         <article class="flex items-center gap-3.5 p-4">

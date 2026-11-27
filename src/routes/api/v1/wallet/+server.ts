@@ -9,6 +9,7 @@ import { DEV_MODE } from "#lib/server/dev.ts";
 import { officialApiUrl, foodcourtApiRequest, FoodcourtApiError } from "#lib/server/foodcourt-api.ts";
 import { createPaymentCallbackPath } from "#lib/server/payment-callback.ts";
 import { isValidRechargeAmount } from "#lib/wallet.ts";
+import { reservedRechargeCode } from "#lib/server/recharge-mixer.ts";
 import {
   paginateWalletTransactions,
   parseWalletTransactionPage,
@@ -95,6 +96,17 @@ export async function POST(event) {
   const session = await resolveEatRightSessionFromEvent(event);
   if (!session.ok) {
     return session.response;
+  }
+
+  const reservedCode = reservedRechargeCode(depositAmount);
+  if (reservedCode) {
+    return Response.json(
+      {
+        error: `Unable to process the request, ERROR CODE: ${reservedCode}`,
+        errorCode: "invalid_amount",
+      },
+      { status: 400 },
+    );
   }
 
   const { accessToken } = session;

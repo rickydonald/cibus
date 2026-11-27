@@ -32,11 +32,11 @@ test("catchPoints", () => {
 });
 
 test("game speeds up within limits", () => {
-    assert.equal(fallTime(0), 2.4);
-    assert.ok(fallTime(30) < fallTime(0));
-    assert.equal(fallTime(1000), 1.2);
-    assert.ok(spawnGap(30) < spawnGap(0));
-    assert.equal(spawnGap(1000), 480);
+    assert.equal(fallTime(0), 1.8);
+    assert.ok(fallTime(20) < fallTime(0));
+    assert.equal(fallTime(1000), 0.9);
+    assert.ok(spawnGap(20) < spawnGap(0));
+    assert.equal(spawnGap(1000), 360);
 });
 
 test("drops never bunch up: at any moment the next one is at least a third of the fall behind", () => {
