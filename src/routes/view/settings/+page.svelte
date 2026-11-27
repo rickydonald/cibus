@@ -18,6 +18,7 @@
     import MenuRow from "#lib/components/custom/MenuRow.svelte";
     import InstallSheet from "#lib/components/custom/InstallSheet.svelte";
     import PasskeySheet from "#lib/components/custom/PasskeySheet.svelte";
+    import BuildInfoSheet from "#lib/components/custom/BuildInfoSheet.svelte";
     import { install } from "#lib/client/install.svelte.ts";
     import { toast } from "svelte-sonner";
     import {
@@ -31,10 +32,12 @@
     import { goto } from "$app/navigation";
     import {
         normalizePersonName,
+        avatarUrl,
         personInitials,
     } from "#lib/utils/person-name.ts";
     import { isGuestUserId } from "#lib/password-reset.ts";
     import { Sheet } from "@ricky-donald/hades";
+    import { isNormalUser } from "#lib/client/fuzz-search.ts";
 
     let profile = $state<CachedEatRightProfile | null>(null);
     let profileLoaded = $state(false);
@@ -47,6 +50,20 @@
     let formError = $state("");
     let formMessage = $state("");
     let isUpdatingPassword = $state(false);
+
+    const BUILD_PANEL_HOLD_MS = 28_000;
+    let holdTimer: ReturnType<typeof setTimeout> | undefined;
+    let buildInfoOpen = $state(false);
+
+    function onHoldStart() {
+        // if (!isNormalUser(profile?.userid || "")) return;
+        clearTimeout(holdTimer);
+        holdTimer = setTimeout(() => (buildInfoOpen = true), BUILD_PANEL_HOLD_MS);
+    }
+
+    function onHoldEnd() {
+        clearTimeout(holdTimer);
+    }
 
     onMount(() => {
         profile = getCachedEatRightProfile();
@@ -63,6 +80,7 @@
     const isGuestAccount = $derived(isGuestUserId(profile?.userid));
 
     const initials = $derived(personInitials(profile?.name) || "?");
+    const avatar = $derived(avatarUrl(profile?.userid));
 
     function validatePasswordForm(): string | null {
         if (!currentPassword) return "Enter your current password.";
@@ -154,6 +172,12 @@
 
     let installSheetOpen = $state<boolean>(false);
     let passkeySheetOpen = $state<boolean>(false);
+
+    const isStudent = $derived.by(() => {
+        return /^\d{2}-[A-Z]{3}-(?:[A-Z]{2}-)?\d{3}$/.test(
+            profile?.userid ?? "",
+        );
+    });
 </script>
 
 <div class="min-h-screen text-ink antialiased">
@@ -186,9 +210,18 @@
         <section class="card overflow-hidden">
             <div class="flex items-center gap-4 px-5 pt-5 pb-4">
                 <div
-                    class="grid h-14 w-14 shrink-0 place-items-center rounded-circle bg-primary-soft text-lg font-bold text-primary-ink"
+                    class="relative grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-circle bg-primary-soft text-lg font-bold text-primary-ink border border-gray-200"
                 >
                     {initials}
+                    {#if avatar && isStudent}
+                        <!-- Initials stay underneath if the image can't load. -->
+                        <img
+                            src={avatar}
+                            alt=""
+                            class="absolute inset-0 h-full w-full"
+                            onerror={(event) => event.currentTarget.remove()}
+                        />
+                    {/if}
                 </div>
                 <div class="min-w-0">
                     <h2
@@ -279,8 +312,17 @@
                 />
             </MenuList>
         {/if}
+        <p
+            class="font-mono text-[10px] text-center text-gray-400 uppercase pt-4 select-none"
+            style="-webkit-touch-callout: none; -webkit-user-select: none;"
+            onpointerdown={onHoldStart}
+            onpointerup={onHoldEnd}
+            onpointerleave={onHoldEnd}
+            onpointercancel={onHoldEnd}
+        >
+            v3.0 | BUILD REF: VRN1248
+        </p>
     </div>
-    <p class="font-mono text-xs text-center text-gray-500">ER v2.0 | #VR1248</p>
 </div>
 
 <!-- Bottom Sheet: Change Password -->
@@ -415,3 +457,4 @@
 
 <InstallSheet bind:open={installSheetOpen} />
 <PasskeySheet bind:open={passkeySheetOpen} {isGuestAccount} />
+<BuildInfoSheet bind:open={buildInfoOpen} />

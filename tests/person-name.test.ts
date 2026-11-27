@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+    avatarUrl,
     greetingName,
     normalizePersonName,
     personInitials,
@@ -82,4 +83,13 @@ test("returns an empty greeting name when no usable name exists", () => {
     assert.equal(greetingName(undefined), "");
     assert.equal(greetingName("  "), "");
     assert.equal(greetingName("Dr."), "");
+});
+
+test("avatar URL is stable per user and never contains the raw user ID", () => {
+    const url = avatarUrl("23-BCA-123");
+    assert.ok(url?.startsWith("https://api.dicebear.com/11.x/notionists-neutral/svg?seed="));
+    assert.equal(url, avatarUrl("23-BCA-123"));
+    assert.notEqual(url, avatarUrl("23-BCA-124"));
+    assert.ok(!url?.includes("23-BCA-123"));
+    assert.equal(avatarUrl(null), null);
 });

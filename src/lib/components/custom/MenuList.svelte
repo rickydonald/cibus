@@ -15,7 +15,7 @@
 
 <section class={className}>
     {#if label}
-        <h2 class="section-label px-2 pb-2">{label}</h2>
+        <h2 class="section-label px-4.5 pb-2">{label}</h2>
     {/if}
 
     <div class="menu-list">
@@ -23,7 +23,7 @@
     </div>
 
     {#if footnote}
-        <p class="px-2 pt-2 text-xs font-medium leading-5 text-ink-muted">
+        <p class="px-4.5 pt-2 text-xs font-medium leading-5 text-ink-muted">
             {footnote}
         </p>
     {/if}

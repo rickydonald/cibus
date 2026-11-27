@@ -12,11 +12,10 @@
         KeyRoundIcon,
         PlusIcon,
         RefreshCwIcon,
-        ShieldCheckIcon,
+        ScanFaceIcon,
         TriangleAlertIcon,
         Trash2Icon,
         XIcon,
-        ZapIcon,
     } from "@lucide/svelte";
     import { toast } from "svelte-sonner";
     import Spinner from "#lib/components/custom/Spinner.svelte";
@@ -415,15 +414,21 @@
 
     const hasPasskey = $derived(hasLoaded && passkeys.length > 0);
 
-    const BENEFITS = [
-        { icon: ZapIcon, title: "No typing", body: "Skip your user ID and password." },
+    const UNLOCK_METHODS: {
+        label: string;
+        icon?: typeof ScanFaceIcon;
+        /** Outline path drawn on the 287-unit grid below, stroked like a Lucide icon. */
+        path?: string;
+    }[] = [
+        { icon: ScanFaceIcon, label: "Face" },
+        { icon: FingerprintPatternIcon, label: "Fingerprint" },
         {
-            icon: ShieldCheckIcon,
-            title: "Stays on your device",
-            body: "Your face or fingerprint is never sent to us.",
+            // Traced from shusseki-assets/cibus/device-pin-icon.svg.
+            path: "m 101.36074,256.60314 -52.32908,-36.97922 64.19033,-64.19033 v -1.39544 l -90.006007,-14.65214 19.536188,-61.399451 80.935639,41.863261 1.39544,-0.69772 -13.2567,-90.006011 h 62.79489 l -13.95442,90.006011 2.09316,0.69772 80.23792,-41.863261 19.53619,61.399451 -89.30829,13.95442 v 2.09316 l 63.49261,62.79489 -50.93363,38.37466 -41.86326,-81.63336 h -1.39544 z",
+            label: "Device PIN",
         },
-        { icon: Trash2Icon, title: "Easy to remove", body: "Turn it off here any time." },
     ];
+
 
     /*
      * The two steps share one grid cell, so running both halves at once puts
@@ -453,49 +458,62 @@
     dismissible={!isBusy}
     onopen={refreshPasskeys}
     onclose={resetSensitiveFields}
-    style="--hades-padding-top: 20px"
+    style="--hades-padding-top: 10px"
+    detents={['80%']}
 >
-    <div class="stage no-scrollbar px-2">
+    <!-- No inner scroller: the sheet grows with its content and scrolls itself past 94% of the screen. -->
+    <div class="px-2 pt-6">
         <div class="steps">
             {#if step === "list"}
                 <div class="step" in:fly={stepEnter} out:fly={stepExit}>
                     <div class="flex flex-col gap-4 pb-1">
-                        <!-- Hero: says whether passkey sign-in is on, at a glance. -->
-                        <div class="flex flex-col items-center px-4 pt-1 text-center">
+                        <!-- Status card: on/off at a glance. -->
+                        <div
+                            class="status-card relative flex items-center gap-3.5 overflow-hidden rounded-3xl p-4"
+                            class:is-on={hasPasskey}
+                        >
+                            <FingerprintPatternIcon
+                                size={112}
+                                strokeWidth={1.2}
+                                class="pointer-events-none absolute -right-5 -bottom-7 text-primary/[0.07]"
+                                aria-hidden="true"
+                            />
                             <span
-                                class="relative grid h-14 w-14 place-items-center rounded-[20px] bg-primary-soft text-primary-ink"
+                                class="relative grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-surface text-primary-ink shadow-[0_2px_8px_rgba(194,44,10,0.12)]"
                             >
-                                <FingerprintPatternIcon size={27} strokeWidth={1.7} />
+                                <FingerprintPatternIcon size={24} strokeWidth={1.8} />
                                 {#if hasPasskey}
                                     <span
-                                        class="absolute -bottom-1 -right-1 grid h-6 w-6 place-items-center rounded-circle bg-success text-white ring-[3px] ring-surface"
+                                        class="absolute -bottom-1 -right-1 grid h-5 w-5 place-items-center rounded-circle bg-success text-white ring-[3px] ring-surface"
                                         in:scale={{
                                             start: 0.4,
                                             duration: reduced ? 0 : ENTER_MS,
                                             easing: quintOut,
                                         }}
                                     >
-                                        <CheckIcon size={13} strokeWidth={3.2} />
+                                        <CheckIcon size={11} strokeWidth={3.4} />
                                     </span>
                                 {/if}
                             </span>
-                            <p
-                                class="mt-3 text-[17px] font-bold tracking-tight text-ink"
-                                aria-live="polite"
-                            >
-                                {!hasLoaded
-                                    ? "Faster, safer sign-in"
-                                    : hasPasskey
-                                      ? "Passkey sign-in is on"
-                                      : "Sign in without a password"}
-                            </p>
-                            <p
-                                class="mt-1 max-w-[17rem] text-[12.5px] font-medium leading-[18px] text-ink-muted"
-                            >
-                                {hasPasskey
-                                    ? "Your next sign-in is just a glance or a touch."
-                                    : "Use your face, fingerprint, or device PIN instead of typing a password."}
-                            </p>
+                            <div class="relative min-w-0 flex-1">
+                                <p
+                                    class="text-[15px] font-bold tracking-tight text-ink"
+                                    aria-live="polite"
+                                >
+                                    {hasPasskey ? "Passkey is on" : "Sign in with a passkey"}
+                                </p>
+                                <p class="mt-0.5 text-xs font-medium text-ink-muted">
+                                    {hasPasskey ? "No password needed" : "Faster and secure alternative to your password"}
+                                </p>
+                            </div>
+                            {#if hasLoaded}
+                                <span
+                                    class={`relative shrink-0 rounded-circle px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.08em] ${hasPasskey ? "bg-success text-white" : "bg-surface text-ink-faint"}`}
+                                    in:fade={{ duration: reduced ? 0 : 180 }}
+                                >
+                                    {hasPasskey ? "On" : "Off"}
+                                </span>
+                            {/if}
                         </div>
 
                         {#if showSkeleton}
@@ -506,7 +524,7 @@
                                 <div
                                     class="overflow-hidden rounded-3xl border border-line bg-surface"
                                 >
-                                    {#each [0, 1, 2] as row (row)}
+                                    {#each [0] as row (row)}
                                         <div
                                             class="flex items-center gap-3 px-4 py-3.5 {row > 0
                                                 ? 'border-t border-line'
@@ -534,14 +552,10 @@
                         {:else if loadError && !hasLoaded}
                             <div
                                 role="alert"
-                                class="flex flex-col items-center gap-3 rounded-3xl border border-danger/15 bg-danger-soft px-5 py-6 text-center"
+                                class="flex items-center gap-3 rounded-3xl border border-danger/15 bg-danger-soft py-3 pl-4 pr-3"
                             >
-                                <span
-                                    class="grid h-11 w-11 place-items-center rounded-circle bg-danger/10 text-danger"
-                                >
-                                    <TriangleAlertIcon size={20} />
-                                </span>
-                                <p class="text-[13px] font-medium leading-5 text-danger">
+                                <TriangleAlertIcon size={18} class="shrink-0 text-danger" />
+                                <p class="min-w-0 flex-1 text-[13px] font-medium leading-5 text-danger">
                                     {loadError}
                                 </p>
                                 <button
@@ -584,10 +598,7 @@
                                         class="mt-0.5 shrink-0 text-warning"
                                     />
                                     <p class="text-[12.5px] font-semibold leading-5 text-ink">
-                                        This browser can't create passkeys. Open Eat Right
-                                        in an up-to-date Safari, Chrome, Edge, or Firefox
-                                        browser to add one. You can still remove saved
-                                        passkeys here.
+                                        This browser can't add passkeys.
                                     </p>
                                 </div>
                             {/if}
@@ -600,9 +611,7 @@
                                         tabindex="-1"
                                         bind:this={savedPasskeysHeading}
                                     >
-                                        {hasLoaded && !hasPasskey
-                                            ? "How it helps"
-                                            : "Your passkey"}
+                                        {passkeys.length > 0 ? "Your passkey" : "Works with"}
                                     </h3>
                                     {#if isLoading}
                                         <span
@@ -616,14 +625,10 @@
                                 </div>
 
                                 {#if passkeys.length === 0}
-                                    <ul
-                                        class="overflow-hidden rounded-3xl border border-line bg-surface"
-                                    >
-                                        {#each BENEFITS as benefit, index (benefit.title)}
+                                    <ul class="grid grid-cols-3 gap-2">
+                                        {#each UNLOCK_METHODS as method, index (method.label)}
                                             <li
-                                                class="flex items-center gap-3 px-4 py-2.5 {index > 0
-                                                    ? 'border-t border-line'
-                                                    : ''}"
+                                                class="flex flex-col gap-2.5 rounded-2xl border border-line bg-surface p-3"
                                                 in:fly|global={{
                                                     y: reduced ? 0 : 10,
                                                     duration: reduced ? 160 : ENTER_MS,
@@ -632,22 +637,30 @@
                                                 }}
                                             >
                                                 <span
-                                                    class="grid h-8 w-8 shrink-0 place-items-center rounded-[10px] bg-canvas text-ink-muted"
+                                                    class="grid h-9 w-9 place-items-center rounded-xl bg-canvas text-ink"
                                                 >
-                                                    <benefit.icon size={16} />
+                                                    {#if method.path}
+                                                        <!-- Same box as Lucide at size 18 (glyph spans 20 of 24 units); stroke 1.5 because the outline doubles every edge. -->
+                                                        <svg
+                                                            width="18"
+                                                            height="18"
+                                                            viewBox="-0.72 -0.72 287.18 287.18"
+                                                            fill="none"
+                                                            stroke="currentColor"
+                                                            stroke-width={(1.5 * 287.18) / 24}
+                                                            stroke-linecap="round"
+                                                            stroke-linejoin="round"
+                                                            aria-hidden="true"
+                                                        >
+                                                            <path d={method.path} />
+                                                        </svg>
+                                                    {:else if method.icon}
+                                                        <method.icon size={18} strokeWidth={1.9} />
+                                                    {/if}
                                                 </span>
-                                                <div class="min-w-0">
-                                                    <p
-                                                        class="text-[13px] font-bold tracking-tight text-ink"
-                                                    >
-                                                        {benefit.title}
-                                                    </p>
-                                                    <p
-                                                        class="mt-0.5 text-xs font-medium leading-4 text-ink-muted"
-                                                    >
-                                                        {benefit.body}
-                                                    </p>
-                                                </div>
+                                                <span class="text-xs font-semibold text-ink">
+                                                    {method.label}
+                                                </span>
                                             </li>
                                         {/each}
                                     </ul>
@@ -786,9 +799,7 @@
                                                                 class="font-bold text-danger"
                                                                 >Remove this passkey?</span
                                                             >
-                                                            It stops working immediately and
-                                                            your password takes over. You can
-                                                            set up a new one straight after.
+                                                            You'll sign in with your password.
                                                         </p>
 
                                                         <div class="flex flex-col gap-1.5">
@@ -881,37 +892,25 @@
                             >
                                 <ArrowLeftIcon size={17} />
                             </button>
-                            <div class="min-w-0 flex-1 pt-0.5">
-                                <h3 class="text-[15px] font-bold tracking-tight text-ink">
-                                    Add a passkey
-                                </h3>
-                                <p class="mt-1 text-xs font-medium leading-5 text-ink-muted">
-                                    Name it so you can recognise it later, then confirm
-                                    your password.
-                                </p>
-                            </div>
+                            <h3 class="min-w-0 flex-1 pt-1.5 text-[15px] font-bold tracking-tight text-ink">
+                                Add a passkey
+                            </h3>
                         </div>
 
                         {#if isRegistering}
                             <div
-                                class="flex flex-1 flex-col items-center justify-center gap-3 rounded-3xl border border-line bg-canvas px-6 py-10 text-center"
+                                class="flex items-center gap-4 rounded-3xl border border-line bg-canvas px-4 py-4"
                                 in:fade={{ duration: 200, delay: 80 }}
                             >
-                                <span class="pulse grid h-16 w-16 place-items-center">
+                                <span class="pulse grid h-12 w-12 shrink-0 place-items-center">
                                     <FingerprintPatternIcon
-                                        size={28}
+                                        size={24}
                                         strokeWidth={1.8}
                                         class="text-primary-ink"
                                     />
                                 </span>
                                 <p class="text-sm font-bold tracking-tight text-ink">
                                     Follow your device's prompt
-                                </p>
-                                <p
-                                    class="max-w-60 text-xs font-medium leading-5 text-ink-muted"
-                                >
-                                    Approve with your fingerprint, face, or PIN to finish
-                                    setting up “{passkeyName.trim() || "this passkey"}”.
                                 </p>
                             </div>
                         {:else}
@@ -961,12 +960,6 @@
                                         disabled={isLoading || isRegistering}
                                         required
                                     />
-                                    <p
-                                        class="pl-1 text-[11px] font-medium leading-4 text-ink-faint"
-                                    >
-                                        Confirms it's really you before a new key is
-                                        trusted.
-                                    </p>
                                 </div>
 
                                 {#if registrationError}
@@ -1010,10 +1003,10 @@
             {:else if atPasskeyLimit}
                 <!-- At the limit a greyed-out button is a dead end; say what to do instead. -->
                 <p
-                    class="absolute inset-0 flex items-center justify-center px-6 text-center text-xs font-medium leading-4 text-ink-faint"
+                    class="absolute inset-0 flex items-center px-1 text-xs font-medium leading-4 text-ink-faint"
                     in:fade={{ duration: reduced ? 0 : 180 }}
                 >
-                    One passkey per account. Remove it to use another device.
+                    One passkey per account.
                 </p>
             {:else}
                 <button
@@ -1034,22 +1027,18 @@
 
 <style>
     /*
-     * The stage is the only scroller in the sheet. Its height is fixed, so the
-     * panel's content height — and therefore the sheet's own height and the
-     * position of its title — is constant no matter which step is showing or
-     * how many passkeys the account has.
-     */
-    .stage {
-        height: clamp(16rem, 46dvh, 27rem);
-        overflow-y: auto;
-        overscroll-behavior: contain;
-        -webkit-overflow-scrolling: touch;
-    }
-
-    /*
      * Both steps share one grid cell so the outgoing and incoming screens
      * overlap during the push instead of stacking and doubling the height.
      */
+    .status-card {
+        background: var(--color-primary-soft);
+        transition: background-color 300ms cubic-bezier(0.32, 0.72, 0, 1);
+    }
+
+    .status-card.is-on {
+        background: color-mix(in srgb, var(--color-success-soft) 70%, var(--color-surface));
+    }
+
     .steps {
         display: grid;
         min-height: 100%;

@@ -20,10 +20,6 @@ export async function redirectIfEatRightConnectRequired(
     return true;
 }
 
-export function signEatRightJwtDevCode() {
-    return "FRvJfIiMHF1OorA+C5sLuC4CQo7DSca/Zz8qxwBOugZ0fb0ZvsUdTw"
-}
-
 export async function fetchEatRight(
     input: RequestInfo | URL,
     init?: RequestInit,

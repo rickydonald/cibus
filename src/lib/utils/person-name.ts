@@ -220,3 +220,20 @@ export function personInitials(fullName: string | null | undefined): string {
         .map((part) => part.charAt(0).toUpperCase())
         .join("");
 }
+
+/**
+ * DiceBear avatar for a user. The user ID is hashed first so the raw ID is
+ * never sent to the third-party avatar service; the same ID always gets the
+ * same face.
+ */
+export function avatarUrl(userId: string | null | undefined): string | null {
+    if (!userId) return null;
+    // FNV-1a 32-bit: stable and fast. shortcut: not a secret hash, IDs are guessable; bundle @dicebear locally if that matters.
+    let hash = 0x811c9dc5;
+    for (const char of userId) {
+        hash ^= char.codePointAt(0) ?? 0;
+        hash = Math.imul(hash, 0x01000193);
+    }
+    const seed = (hash >>> 0).toString(36);
+    return `https://api.dicebear.com/11.x/notionists-neutral/svg?seed=${seed}&backgroundColor=ffffff&mouthVariant=variant23`;
+}

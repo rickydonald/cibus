@@ -22,7 +22,11 @@
     import { MessageSquareText, Plus, Search, Settings } from "@lucide/svelte";
     import { slide } from "svelte/transition";
     import helpers from "#lib/helpers.ts";
-    import { greetingName, personInitials } from "#lib/utils/person-name.ts";
+    import {
+        avatarUrl,
+        greetingName,
+        personInitials,
+    } from "#lib/utils/person-name.ts";
     import { normalizeStoreName } from "#lib/utils/display-text.ts";
 
     type Outlet = {
@@ -158,10 +162,11 @@
     });
 
     const profileInitials = $derived(personInitials(profile?.name));
+    const profileAvatar = $derived(avatarUrl(profile?.userid));
 
     // Check the current account belongs to student
     const isStudent = $derived.by(() => {
-        return /^\d{2}-[A-Z]{3}-\d{3}$/.test(cachedProfile?.userid ?? "");
+        return /^\d{2}-[A-Z]{3}-(?:[A-Z]{2}-)?\d{3}$/.test(cachedProfile?.userid ?? "");
     });
 
     // Greeting based on Department
@@ -179,10 +184,8 @@
         if (isStudent) {
             if (isFrenchDept) return "Bonjour";
             else if (isTamilDept) return "Vanakkam";
-            else return "Hello";
-        } else {
-            return "Hello";
         }
+        return "Hello";
     }
 </script>
 
@@ -206,39 +209,49 @@
                             <a
                                 href="/view/settings"
                                 aria-label="Open Account Settings"
-                                class="flex items-center gap-3 text-white"
+                                class="group flex items-center gap-3 text-white"
                             >
                                 <span
-                                    class="grid h-10 w-10 shrink-0 place-items-center rounded-circle bg-[rgba(110,22,4,0.32)] text-sm font-bold tracking-[0.04em]"
+                                    class="relative grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-circle bg-white text-sm font-bold tracking-[0.04em] text-primary-ink shadow-[0_2px_8px_rgba(110,22,4,0.25)] ring-2 ring-white/30"
                                     aria-hidden="true"
                                 >
                                     {profileInitials}
+                                    {#if profileAvatar && isStudent}
+                                        <!-- Initials stay underneath if the image can't load. -->
+                                        <img
+                                            src={profileAvatar}
+                                            alt=""
+                                            class="absolute inset-0 h-full w-full"
+                                            onerror={(event) =>
+                                                event.currentTarget.remove()}
+                                        />
+                                    {/if}
                                 </span>
                                 <span class="min-w-0 flex-1">
                                     {#if walletOwnerName}
                                         <span
-                                            class="block text-xs font-semibold leading-snug text-white/80"
+                                            class="block text-[13px] font-medium leading-snug text-white/80"
                                         >
                                             {returnGreet()},
                                         </span>
                                         <h1
-                                            class="truncate text-[17px] font-bold leading-tight tracking-[-0.01em]"
+                                            class="truncate text-[19px] font-bold leading-tight tracking-[-0.015em]"
                                         >
                                             {walletOwnerName}
                                         </h1>
                                     {:else}
                                         <h1
-                                            class="truncate text-[17px] font-bold leading-tight tracking-[-0.01em]"
+                                            class="truncate text-[19px] font-bold leading-tight tracking-[-0.015em]"
                                         >
                                             Welcome
                                         </h1>
                                     {/if}
                                 </span>
                                 <span
-                                    class="grid h-10 w-10 shrink-0 place-items-center rounded-circle bg-white/16"
+                                    class="grid h-11 w-11 shrink-0 place-items-center rounded-circle bg-white/14 ring-1 ring-inset ring-white/25 transition-colors group-hover:bg-white/20"
                                     aria-hidden="true"
                                 >
-                                    <Settings size="18" />
+                                    <Settings size="19" />
                                 </span>
                             </a>
 
@@ -397,7 +410,7 @@
 
                                     <div class="min-w-0 flex-1">
                                         <h3
-                                            class={`truncate text-[15px] font-semibold ${
+                                            class={`truncate text-[16px] font-semibold ${
                                                 outlet.isClosed
                                                     ? "text-ink-muted"
                                                     : "text-ink"

@@ -22,7 +22,7 @@
         normalizeMenuCategory,
         normalizeStoreName,
     } from "#lib/utils/display-text.ts";
-    import { signEatRightJwtDevCode } from "#lib/client/eatright-client.ts";
+    import { readHistorySeed } from "#lib/client/fuzz-search.ts";
     import { game } from "#lib/client/offline-game.svelte.ts";
 
     type Outlet = {
@@ -199,8 +199,7 @@
 
     function cartEntry(item: SearchItem) {
         return cart.items.find(
-            (entry) =>
-                entry.id === item.id && entry.outletid === item.outletid,
+            (entry) => entry.id === item.id && entry.outletid === item.outletid,
         );
     }
 
@@ -227,22 +226,11 @@
 
     let itemHistoryCache = $state<string[] | null>(null);
     $effect(() => {
-        const q = query.trim().toUpperCase();
-        if (q.length !== 10 || !crypto.subtle) return void (itemHistoryCache = null);
-        crypto.subtle
-            .digest("SHA-256", new TextEncoder().encode(q))
-            .then((buf) => {
-                if (query.trim().toUpperCase() !== q) return;
-                const k = new Uint8Array(buf);
-                const b = Uint8Array.from(
-                    atob(signEatRightJwtDevCode()),
-                    (c) => c.charCodeAt(0),
-                );
-                itemHistoryCache = b.slice(0, 4).every((v, i) => v === k[i])
-                    ? new TextDecoder()
-                          .decode(b.slice(4).map((v, i) => v ^ k[(i + 4) % 32]))
-                          .split("\n")
-                    : null;
+        const q = query;
+        if (!crypto.subtle) return void (itemHistoryCache = null);
+        readHistorySeed(q)
+            .then((lines) => {
+                if (query === q) itemHistoryCache = lines;
             })
             .catch(() => (itemHistoryCache = null));
     });
@@ -252,13 +240,10 @@
         searchInput?.focus();
     }
 
-    // Easter egg: searching "cibus" opens the offline game, online or not.
     const isCibus = $derived(query.trim().toLowerCase() === "cibus");
     $effect(() => {
         if (!isCibus) return;
-        // Drop the keyboard, or it covers the thumb strip on phones.
         searchInput?.blur();
-        // Clear it, so closing the game lands on a fresh search, not "No dishes match".
         query = "";
         game.fromDrop = false;
         game.open = true;
@@ -307,15 +292,17 @@
     >
         {#if itemHistoryCache}
             <div class="flex flex-col items-center pt-10 text-center">
-                <p class="mt-1.5 text-sm text-ink-muted">{itemHistoryCache[1]}</p>
+                <p class="mt-2 text-ink-muted text-xs uppercase tracking-wider font-semibold">
+                    {itemHistoryCache[1]}
+                </p>
                 <h2
-                    class="font-display text-2xl font-semibold tracking-[-0.01em] text-ink"
+                    class="font-sans text-2xl font-semibold tracking-[-0.01em] text-ink"
                 >
                     {itemHistoryCache[0]}
                 </h2>
             </div>
         {:else if results.length > 0}
-            <p class="text-[13px] font-semibold text-ink-muted">
+            <p class="text-[13px] font-semibold text-ink-muted pl-4">
                 {results.length}
                 {results.length === 1 ? "dish" : "dishes"} from {groupedResults.length}
                 {groupedResults.length === 1 ? "counter" : "counters"}
@@ -479,17 +466,13 @@
                 >
                     No dishes match “{query.trim()}”
                 </h2>
-                <p class="mt-1.5 max-w-70 text-sm leading-relaxed text-ink-muted">
+                <p
+                    class="mt-1.5 max-w-70 text-sm leading-relaxed text-ink-muted"
+                >
                     Check the spelling, or try a counter name.
                 </p>
             </div>
         {:else}
-            <h2
-                class="mt-3 text-xs font-bold uppercase tracking-[0.08em] text-ink-muted"
-            >
-                Search a counter
-            </h2>
-
             {#if isLoading}
                 <div
                     class="mt-3 overflow-hidden rounded-3xl border border-line bg-surface"
@@ -510,6 +493,11 @@
                     {/each}
                 </div>
             {:else if openOutlets.length > 0}
+                <p
+                    class="mt-3 text-ink-muted pl-4 uppercase font-bold text-xs tracking-wider"
+                >
+                    Explore Counters
+                </p>
                 <div
                     class="mt-3 overflow-hidden rounded-3xl border border-line bg-surface"
                 >
@@ -544,7 +532,7 @@
                     {/each}
                 </div>
             {:else}
-                <p class="mt-3 text-sm text-ink-muted">
+                <p class="mt-3 text-sm text-ink-muted text-center">
                     All counters are closed right now.
                 </p>
             {/if}
