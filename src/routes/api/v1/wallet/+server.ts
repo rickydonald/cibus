@@ -9,7 +9,7 @@ import { DEV_MODE } from "#lib/server/dev.ts";
 import { officialApiUrl, foodcourtApiRequest, FoodcourtApiError } from "#lib/server/foodcourt-api.ts";
 import { createPaymentCallbackPath } from "#lib/server/payment-callback.ts";
 import { isValidRechargeAmount } from "#lib/wallet.ts";
-import { reservedRechargeCode } from "#lib/server/recharge-mixer.ts";
+import { reservedRechargeCode } from "#lib/server/recharge-codes.ts";
 import {
   paginateWalletTransactions,
   parseWalletTransactionPage,

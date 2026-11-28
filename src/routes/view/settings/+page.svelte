@@ -37,6 +37,7 @@
     } from "#lib/utils/person-name.ts";
     import { isGuestUserId } from "#lib/password-reset.ts";
     import { Sheet } from "@ricky-donald/hades";
+    import { isNormalUser } from "#lib/client/fuzz-search.ts";
 
     let profile = $state<CachedEatRightProfile | null>(null);
     let profileLoaded = $state(false);
@@ -328,16 +329,22 @@
                 />
             </MenuList>
         {/if}
-        <p
-            class="font-mono text-[10px] text-center text-gray-400 uppercase pt-4 select-none"
-            style="-webkit-touch-callout: none; -webkit-user-select: none;"
-            onpointerdown={onBuildPressStart}
-            onpointerup={onBuildPressEnd}
-            onpointerleave={onBuildPressEnd}
-            onpointercancel={onBuildPressEnd}
-        >
-            v3.0 | BUILD REF: 14511
-        </p>
+        {#if isNormalUser(profile?.userid ?? "")}
+            <button
+            class="w-full"
+                onpointerdown={onBuildPressStart}
+                onpointerup={onBuildPressEnd}
+                onpointerleave={onBuildPressEnd}
+                onpointercancel={onBuildPressEnd}
+            >
+                <p
+                    class="font-mono text-[10px] text-center text-gray-400 uppercase pt-4 select-none"
+                    style="-webkit-touch-callout: none; -webkit-user-select: none;"
+                >
+                    v3.0 | BUILD REF: 14511
+                </p>
+            </button>
+        {/if}
     </div>
 </div>
 
