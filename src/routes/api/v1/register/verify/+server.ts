@@ -84,7 +84,7 @@ export async function POST(event) {
         return json({
             status: "SUCCESS",
             userId,
-            passwordHint: payload.password_hint === "LAST_4_DIGITS" ? "LAST_4_DIGITS" : null,
+            passwordHint: payload.password_hint === "NAME_2_CHARS_MOBILE_LAST_4" ? "NAME_2_CHARS_MOBILE_LAST_4" : null,
             activationRequired: isGuest && payload.activation_required !== false,
         }, { headers: noStore });
     } catch (error) {

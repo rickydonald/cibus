@@ -362,20 +362,16 @@
                     <div class="px-1.5 pb-4 pt-3.5">
                         <h3 class="text-[22px] font-medium tracking-[-0.02em]">Password</h3>
                         <p class="mt-0.5 text-[13px] font-medium text-ink-faint">
-                            {isGuestAccount
-                                ? "Last 4 digits of your registered mobile"
-                                : "Your sign-in password"}
+                            Your sign-in password
                         </p>
                     </div>
-                    {#if !isGuestAccount}
-                        <button
-                            type="button"
-                            class="mt-auto h-[46px] w-full rounded-circle bg-ink text-[15px] font-bold text-white transition-transform active:scale-[0.98]"
-                            onclick={() => (changePasswordBottomSheetController = true)}
-                        >
-                            Change
-                        </button>
-                    {/if}
+                    <button
+                        type="button"
+                        class="mt-auto h-[46px] w-full rounded-circle bg-ink text-[15px] font-bold text-white transition-transform active:scale-[0.98]"
+                        onclick={() => (changePasswordBottomSheetController = true)}
+                    >
+                        Change
+                    </button>
                 </div>
             </div>
 
@@ -556,5 +552,5 @@
 </Sheet>
 
 <InstallSheet bind:open={installSheetOpen} />
-<PasskeySheet bind:open={passkeySheetOpen} {isGuestAccount} />
+<PasskeySheet bind:open={passkeySheetOpen} />
 <BuildInfoSheet bind:open={buildInfoOpen} />

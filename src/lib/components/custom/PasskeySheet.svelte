@@ -33,13 +33,7 @@
         type PasskeySummary,
     } from "#lib/client/passkeys.ts";
 
-    let {
-        open = $bindable(false),
-        isGuestAccount = false,
-    }: {
-        open?: boolean;
-        isGuestAccount?: boolean;
-    } = $props();
+    let { open = $bindable(false) }: { open?: boolean } = $props();
 
     let passkeys = $state<PasskeySummary[]>([]);
     let passkeysSupported = $state(false);
@@ -813,9 +807,7 @@
                                                                 id="revoke-passkey-password"
                                                                 type="password"
                                                                 bind:value={revokePassword}
-                                                                placeholder={isGuestAccount
-                                                                    ? "Last 4 digits of your mobile number"
-                                                                    : "Enter your current password"}
+                                                                placeholder="Enter your current password"
                                                                 autocomplete="current-password"
                                                                 class="field-input"
                                                                 disabled={isLoading ||
@@ -952,9 +944,7 @@
                                         id="register-passkey-password"
                                         type="password"
                                         bind:value={registrationPassword}
-                                        placeholder={isGuestAccount
-                                            ? "Last 4 digits of your mobile number"
-                                            : "Enter your current password"}
+                                        placeholder="Enter your current password"
                                         autocomplete="current-password"
                                         class="field-input"
                                         disabled={isLoading || isRegistering}

@@ -445,8 +445,9 @@
             <p
                 class="mt-3.5 border-t border-dashed border-line-strong pt-3.5 text-[13px] font-medium leading-5 text-ink-muted"
             >
-                {#if passwordHint === "LAST_4_DIGITS"}
-                    Your password is the last 4 digits of your mobile number.
+                {#if passwordHint === "NAME_2_CHARS_MOBILE_LAST_4"}
+                    Your password is the first two letters of your name, exactly as you typed
+                    them, followed by the last 4 digits of your mobile number.
                 {:else}
                     Your sign-in details have been sent to your mobile number.
                 {/if}

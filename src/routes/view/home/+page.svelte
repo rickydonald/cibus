@@ -7,7 +7,6 @@
     import { onMount, untrack } from "svelte";
     import PasskeySheet from "#lib/components/custom/PasskeySheet.svelte";
     import { listPasskeys, supportsPasskeys } from "#lib/client/passkeys.ts";
-    import { isGuestUserId } from "#lib/password-reset.ts";
     import {
         fetchEatRight,
         redirectIfEatRightConnectRequired,
@@ -528,10 +527,7 @@
     </div>
 </MainContainer>
 
-<PasskeySheet
-    bind:open={passkeySheetOpen}
-    isGuestAccount={isGuestUserId(accountDetails?.userid ?? cachedProfile?.userid)}
-/>
+<PasskeySheet bind:open={passkeySheetOpen} />
 
 <style>
     /* Food-stall awning: two close reds so the stripes read as texture, not contrast. */
