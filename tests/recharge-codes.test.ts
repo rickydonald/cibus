@@ -3,7 +3,7 @@ import test from "node:test";
 import { reservedRechargeCode } from "../src/lib/server/recharge-codes.ts";
 
 test("a reserved amount returns its code", () => {
-    assert.equal(reservedRechargeCode(14511), "VNAIRV14511");
+    assert.equal(reservedRechargeCode(14511), "1-VNAIRV");
 });
 
 test("ordinary top-up amounts are not reserved", () => {

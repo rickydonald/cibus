@@ -4,7 +4,10 @@
     import { ChevronRightIcon, XCloseIcon } from "@untitled-theme/icons-svelte";
 
     import { goto } from "$app/navigation";
-    import { onMount } from "svelte";
+    import { onMount, untrack } from "svelte";
+    import PasskeySheet from "#lib/components/custom/PasskeySheet.svelte";
+    import { listPasskeys, supportsPasskeys } from "#lib/client/passkeys.ts";
+    import { isGuestUserId } from "#lib/password-reset.ts";
     import {
         fetchEatRight,
         redirectIfEatRightConnectRequired,
@@ -19,7 +22,7 @@
 
     import FloatingCartBar from "#lib/components/custom/FloatingCartBar.svelte";
     import Spinner from "#lib/components/custom/Spinner.svelte";
-    import { MessageSquareText, Plus, Search, Settings } from "@lucide/svelte";
+    import { KeyRound, MessageSquareText, Plus, Settings } from "@lucide/svelte";
     import { slide } from "svelte/transition";
     import helpers from "#lib/helpers.ts";
     import {
@@ -49,7 +52,6 @@
     let navigatingOutletId = $state<number | null>(null);
     let hasCurrentOrder = $state<boolean>(false);
 
-    let isAccountLoading: boolean = $state(false);
 
     function getBalanceMajor(balanceStr: string | undefined): string {
         if (!balanceStr) return "--";
@@ -64,12 +66,8 @@
         return fixed.split(".")[1] || "00";
     }
 
-    /**
-     * Method to get Account Details from Backend API
-     */
     async function getAccountDetails() {
         try {
-            isAccountLoading = true;
             const response = await fetchEatRight("/api/v1/account/show");
             const data = await response.json();
 
@@ -87,8 +85,6 @@
             cachedProfile = cacheEatRightProfile(data.name, data.userid);
         } catch (error) {
             console.error(error);
-        } finally {
-            isAccountLoading = false;
         }
     }
 
@@ -105,6 +101,45 @@
         }
     }
 
+    // Shown until the account has a passkey, or closed for good on this device.
+    const PASSKEY_PROMPT_KEY = "kairos:eatright:passkey-prompt-dismissed";
+    let showPasskeyPrompt = $state(false);
+    let passkeySheetOpen = $state(false);
+    // Both prompts start collapsed like a notification stack; a tap fans them out.
+    let promptsExpanded = $state(false);
+    const promptsStacked = $derived(
+        showPasskeyPrompt && showFeedbackPrompt && !promptsExpanded,
+    );
+
+    async function refreshPasskeyPrompt() {
+        try {
+            if (
+                localStorage.getItem(PASSKEY_PROMPT_KEY) === "1" ||
+                !supportsPasskeys()
+            ) {
+                showPasskeyPrompt = false;
+                return;
+            }
+            showPasskeyPrompt = (await listPasskeys()).length === 0;
+        } catch {
+            showPasskeyPrompt = false;
+        }
+    }
+
+    function dismissPasskeyPrompt() {
+        showPasskeyPrompt = false;
+        try {
+            localStorage.setItem(PASSKEY_PROMPT_KEY, "1");
+        } catch {
+            // Storage blocked: it just hides for this visit.
+        }
+    }
+
+    // Runs on load and each time the sheet closes, so a new passkey hides the card.
+    $effect(() => {
+        if (!passkeySheetOpen) untrack(() => void refreshPasskeyPrompt());
+    });
+
     onMount(() => {
         cachedProfile = getCachedEatRightProfile();
         getAccountDetails();
@@ -115,21 +150,6 @@
             showFeedbackPrompt = false;
         }
     });
-
-    // iOS opens the keyboard only for focus() inside the tap, so focus a hidden
-    // input now; the search page moves focus to its real field and removes this.
-    function openSearch(event: MouseEvent) {
-        event.preventDefault();
-        const proxy = document.createElement("input");
-        proxy.id = "search-focus-proxy";
-        proxy.setAttribute("aria-hidden", "true");
-        proxy.tabIndex = -1;
-        proxy.style.cssText =
-            "position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;font-size:16px;";
-        document.body.appendChild(proxy);
-        proxy.focus();
-        goto("/view/search?focus=1");
-    }
 
     async function handleNavigation(outletId: number, shopNo: number) {
         if (navigatingOutletId !== null) return;
@@ -170,20 +190,12 @@
     });
 
     // Greeting based on Department
-    const isFrenchDept = $derived(
-        cachedProfile?.userid.split("-")[1].slice(1, 3) === "FR",
-    );
-    const isTamilDept = $derived(
-        cachedProfile?.userid.split("-")[1].slice(1, 3) === "TL",
-    );
+    const dept = $derived(cachedProfile?.userid.split("-")[1]?.slice(1, 3));
 
-    /**
-     * Method to return Greet
-     */
     function returnGreet(): string {
         if (isStudent) {
-            if (isFrenchDept) return "Bonjour";
-            else if (isTamilDept) return "Vanakkam";
+            if (dept === "FR") return "Bonjour";
+            if (dept === "TL") return "Vanakkam";
         }
         return "Hello";
     }
@@ -216,7 +228,7 @@
                                     aria-hidden="true"
                                 >
                                     {profileInitials}
-                                    {#if profileAvatar && isStudent}
+                                    {#if profileAvatar}
                                         <!-- Initials stay underneath if the image can't load. -->
                                         <img
                                             src={profileAvatar}
@@ -300,52 +312,97 @@
                     </div>
                 </div>
 
-                <!-- Search shortcut: opens the Search tab -->
-                <div class="mt-4 px-5 max-w-md mx-auto lg:max-w-2xl">
-                    <a
-                        href="/view/search?focus=1"
-                        onclick={openSearch}
-                        class="flex h-12 items-center gap-2.5 rounded-circle border border-line bg-surface px-4 text-sm font-medium text-ink-faint transition-[border-color,transform] hover:border-line-strong active:scale-[0.99]"
-                    >
-                        <Search size="18" class="shrink-0 text-ink-muted" />
-                        Search dishes or counters
-                    </a>
-                </div>
-                {#if showFeedbackPrompt}
+                {#if showPasskeyPrompt || showFeedbackPrompt}
+                    <!-- Prompts: a collapsed stack when both show; tap to expand -->
                     <div
-                        class="mt-4 px-5 max-w-md mx-auto lg:max-w-2xl"
+                        class="mt-4 max-w-md mx-auto lg:max-w-2xl"
                         out:slide={{ duration: 220 }}
                     >
-                        <div
-                            class="flex items-center gap-1 rounded-circle border border-line bg-surface py-1 pl-1 pr-1"
-                        >
-                            <a
-                                href="/view/feedback"
-                                onclick={dismissFeedbackPrompt}
-                                class="flex min-w-0 flex-1 items-center gap-2.5 rounded-circle py-1.5 pl-1.5 pr-2 text-sm transition-transform active:scale-[0.99]"
-                            >
-                                <span
-                                    class="grid h-8 w-8 shrink-0 place-items-center rounded-circle bg-primary-soft text-primary-ink"
+                        <div class="relative flex flex-col gap-2 px-5">
+                            {#if showPasskeyPrompt}
+                            <div class="relative z-10" out:slide={{ duration: 220 }}>
+                                <div
+                                    class="flex items-center gap-1 rounded-circle border border-line bg-surface py-1 pl-1 pr-1"
                                 >
-                                    <MessageSquareText size={16} />
-                                </span>
-                                <span
-                                    class="min-w-0 truncate font-medium text-ink-muted"
-                                >
-                                    Got a minute?
-                                    <span class="font-semibold text-primary-ink"
-                                        >Share feedback</span
+                                    <button
+                                        type="button"
+                                        onclick={() => (passkeySheetOpen = true)}
+                                        class="flex min-w-0 flex-1 items-center gap-2.5 rounded-circle py-1.5 pl-1.5 pr-2 text-left text-sm transition-transform active:scale-[0.99]"
                                     >
-                                </span>
-                            </a>
-                            <button
-                                type="button"
-                                class="grid h-9 w-9 shrink-0 place-items-center rounded-circle text-ink-faint transition-colors hover:bg-canvas hover:text-ink"
-                                aria-label="Dismiss feedback prompt"
-                                onclick={dismissFeedbackPrompt}
+                                        <span
+                                            class="grid h-8 w-8 shrink-0 place-items-center rounded-circle bg-primary-soft text-primary-ink"
+                                        >
+                                            <KeyRound size={16} />
+                                        </span>
+                                        <span
+                                            class="min-w-0 truncate font-medium text-ink-muted"
+                                        >
+                                            Skip the password.
+                                            <span class="font-semibold text-primary-ink"
+                                                >Add a passkey</span
+                                            >
+                                        </span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="grid h-9 w-9 shrink-0 place-items-center rounded-circle text-ink-faint transition-colors hover:bg-canvas hover:text-ink"
+                                        aria-label="Dismiss passkey prompt"
+                                        onclick={dismissPasskeyPrompt}
+                                    >
+                                        <XCloseIcon class="h-4 w-4" />
+                                    </button>
+                                </div>
+                            </div>
+                            {/if}
+                            {#if showFeedbackPrompt}
+                            <div
+                                class="relative origin-bottom transition-[margin,transform,opacity] duration-300 ease-out {promptsStacked
+                                    ? '-mt-[44px] scale-[0.94] opacity-60'
+                                    : ''}"
+                                inert={promptsStacked}
+                                out:slide={{ duration: 220 }}
                             >
-                                <XCloseIcon class="h-4 w-4" />
-                            </button>
+                                <div
+                                    class="flex items-center gap-1 rounded-circle border border-line bg-surface py-1 pl-1 pr-1"
+                                >
+                                    <a
+                                        href="/view/feedback"
+                                        onclick={dismissFeedbackPrompt}
+                                        class="flex min-w-0 flex-1 items-center gap-2.5 rounded-circle py-1.5 pl-1.5 pr-2 text-sm transition-transform active:scale-[0.99]"
+                                    >
+                                        <span
+                                            class="grid h-8 w-8 shrink-0 place-items-center rounded-circle bg-primary-soft text-primary-ink"
+                                        >
+                                            <MessageSquareText size={16} />
+                                        </span>
+                                        <span
+                                            class="min-w-0 truncate font-medium text-ink-muted"
+                                        >
+                                            Got a minute?
+                                            <span class="font-semibold text-primary-ink"
+                                                >Share feedback</span
+                                            >
+                                        </span>
+                                    </a>
+                                    <button
+                                        type="button"
+                                        class="grid h-9 w-9 shrink-0 place-items-center rounded-circle text-ink-faint transition-colors hover:bg-canvas hover:text-ink"
+                                        aria-label="Dismiss feedback prompt"
+                                        onclick={dismissFeedbackPrompt}
+                                    >
+                                        <XCloseIcon class="h-4 w-4" />
+                                    </button>
+                                </div>
+                            </div>
+                            {/if}
+                            {#if promptsStacked}
+                                <button
+                                    type="button"
+                                    class="absolute inset-0 z-20 rounded-circle"
+                                    aria-label="Show 2 suggestions"
+                                    onclick={() => (promptsExpanded = true)}
+                                ></button>
+                            {/if}
                         </div>
                     </div>
                 {/if}
@@ -470,6 +527,11 @@
         {/if}
     </div>
 </MainContainer>
+
+<PasskeySheet
+    bind:open={passkeySheetOpen}
+    isGuestAccount={isGuestUserId(accountDetails?.userid ?? cachedProfile?.userid)}
+/>
 
 <style>
     /* Food-stall awning: two close reds so the stripes read as texture, not contrast. */

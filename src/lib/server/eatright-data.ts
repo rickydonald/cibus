@@ -1,6 +1,6 @@
 import { TtlCache, hashCacheKey } from "./cache";
 import type { EatRightAuthSession } from "./eatright";
-import { foodcourtApiRequest } from "./foodcourt-api";
+import { foodcourtApiRequest, FoodcourtApiError } from "./foodcourt-api";
 
 export type Outlet = {
   id: number;
@@ -63,11 +63,6 @@ function sessionKey(accessToken: string) {
   return hashCacheKey(accessToken);
 }
 
-/**
- * Method to get account summary of an user
- * @param auth 
- * @returns 
- */
 export async function getAccountSummary(auth: EatRightAuthSession): Promise<AccountSummary> {
   const { accessToken, name, userid } = auth;
   return accountCache.getOrSet(sessionKey(accessToken), async () => {
@@ -91,11 +86,6 @@ export async function getAccountSummary(auth: EatRightAuthSession): Promise<Acco
   });
 }
 
-/**
- * Method to get Wallet Transactions
- * @param accessToken 
- * @returns 
- */
 export async function getWalletTransactions(
   accessToken: string,
   page: number,
@@ -127,11 +117,6 @@ export async function getWalletTransactions(
   });
 }
 
-/**
- * Method to get Menu Items
- * @param input 
- * @returns 
- */
 export async function getMenuItems(input: {
   accessToken: string;
   outletId: number | string;
@@ -141,23 +126,33 @@ export async function getMenuItems(input: {
   const shopNo = Number(input.shopNo);
   if (!Number.isFinite(outletId) || !Number.isFinite(shopNo)) return [];
 
-  const key = `${sessionKey(input.accessToken)}:${outletId}:${shopNo}`;
-  return menuCache.getOrSet(key, async () => {
+  const load = async () => {
     const payload = await foodcourtApiRequest<MenuItem[]>(
       `/ajax/getItemsByOutlet.jsp?outletId=${encodeURIComponent(outletId)}&shopno=${encodeURIComponent(shopNo)}`,
       { accessToken: input.accessToken },
     );
     return Array.isArray(payload) ? payload : [];
-  });
+  };
+
+  // getItemsByOutlet.jsp only checks that the caller is signed in, so one
+  // entry per outlet serves every user.
+  const key = `${outletId}:${shopNo}`;
+  try {
+    return await menuCache.getOrSet(key, load);
+  } catch (error) {
+    // A shared load may have run on another user's revoked token; retry on ours
+    // so their 401 never signs this user out.
+    if (!(error instanceof FoodcourtApiError && error.status === 401)) throw error;
+    const items = await load();
+    menuCache.set(key, items);
+    return items;
+  }
 }
 
-/**
- * Method to Clear Eat Right Data Cache
- * @param accessToken 
- */
 export function clearEatRightDataCache(accessToken: string) {
   const key = sessionKey(accessToken);
   accountCache.delete(key);
-  menuCache.deletePrefix(`${key}:`);
+  // Orders change stock for everyone, and menus are shared, so drop them all.
+  menuCache.deletePrefix("");
   walletTransactionsCache.deletePrefix(`${key}:`);
 }

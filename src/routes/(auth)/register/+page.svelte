@@ -2,12 +2,12 @@
     import AuthShell from "#lib/components/custom/AuthShell.svelte";
     import RegistrationSwitch from "#lib/components/custom/RegistrationSwitch.svelte";
     import Spinner from "#lib/components/custom/Spinner.svelte";
-    import { withViewTransition } from "#lib/view-transition.ts";
     import { fade, slide } from "svelte/transition";
     import {
         ArrowRightIcon,
-        CircleCheckIcon,
-        ShieldCheckIcon,
+        CheckIcon,
+        CopyIcon,
+        MessageCircleIcon,
     } from "@lucide/svelte";
     import { goto } from "$app/navigation";
 
@@ -35,7 +35,6 @@
                 id: "staff-id",
                 label: "Faculty / Staff ID",
                 placeholder: "Your college-issued ID",
-                hint: "Use the ID issued to you by the college.",
                 uppercase: true,
             };
         if (userType === "guest")
@@ -43,14 +42,12 @@
                 id: "guest-name",
                 label: "Full name",
                 placeholder: "e.g. Donald",
-                hint: "Tell us your name to create a guest account.",
                 uppercase: false,
             };
         return {
             id: "dept-no",
             label: "Department number",
             placeholder: "e.g. 25-PCS-018",
-            hint: "Use the department number on your student ID.",
             uppercase: true,
         };
     });
@@ -109,7 +106,7 @@
             otp = "";
             resendSeconds = 30;
             if (step !== "otp") {
-                withViewTransition(() => (step = "otp"));
+                step = "otp";
             }
         } catch {
             error = "Unable to reach the registration service.";
@@ -148,7 +145,7 @@
             passwordHint = data.passwordHint ?? null;
             activationRequired = data.activationRequired === true;
             otp = "";
-            withViewTransition(() => (step = "done"));
+            step = "done";
         } catch {
             otpError = "Unable to reach the verification service.";
         } finally {
@@ -165,12 +162,30 @@
         }
     }
 
+    // "+91 98•••••210": enough to recognise the number without showing it all.
+    const maskedMobile = $derived(
+        mobileNumber.length === 10
+            ? `${mobileNumber.slice(0, 2)}•••••${mobileNumber.slice(-3)}`
+            : mobileNumber,
+    );
+
+    let otpFocused = $state(false);
+    let idCopied = $state(false);
+
+    async function copyUserId() {
+        try {
+            await navigator.clipboard.writeText(registeredUserId);
+            idCopied = true;
+            setTimeout(() => (idCopied = false), 1600);
+        } catch {
+            // Clipboard can be blocked; the ID is still on screen to read.
+        }
+    }
+
     function backToDetails() {
-        withViewTransition(() => {
-            step = "details";
-            otp = "";
-            otpError = "";
-        });
+        step = "details";
+        otp = "";
+        otpError = "";
     }
 
     async function continueToLogin() {
@@ -191,9 +206,26 @@
     });
 </script>
 
-<AuthShell>
+<AuthShell swapKey={step}>
+    {#if step !== "done"}
+        <!-- Step bars, like Forgot password. -->
+        <div class="mb-5 flex items-center gap-1.5" aria-label="Step {step === 'otp' ? 2 : 1} of 2">
+            {#each [0, 1] as i}
+                <div
+                    class="h-1 rounded-circle transition-all duration-300 {i === (step === 'otp' ? 1 : 0)
+                        ? 'w-7 bg-primary'
+                        : i < (step === 'otp' ? 1 : 0)
+                          ? 'w-2.5 bg-primary/35'
+                          : 'w-2.5 bg-line-strong'}"
+                ></div>
+            {/each}
+        </div>
+    {/if}
     {#if step === "details"}
-        <h1 class="auth-title font-medium text-center">Create your account.</h1>
+        <h1 class="auth-title">
+            <span class="block">Join</span>
+            <span class="block text-ink-faint/70">Eat Right</span>
+        </h1>
 
         <div class="mt-7">
             <RegistrationSwitch value={userType} onChange={selectUserType} />
@@ -234,7 +266,7 @@
                 <label class="auth-label" for="mobile">Mobile number</label>
                 <div class="relative">
                     <span
-                        class="pointer-events-none absolute inset-y-0 left-4.5 flex items-center text-[15px] font-semibold text-ink-muted"
+                        class="pointer-events-none absolute inset-y-4 left-4 flex items-center border-r border-line pr-2.5 font-mono text-[15px] font-semibold text-ink-faint"
                         >+91</span
                     >
                     <input
@@ -248,21 +280,14 @@
                         minlength="10"
                         maxlength="10"
                         required
-                        class="auth-input pl-13 font-mono tabular-nums"
+                        class="auth-input pl-16 font-mono font-semibold tabular-nums"
                     />
                 </div>
             </div>
 
-            <p class="flex items-start gap-2 text-xs leading-5 text-ink-faint">
-                <ShieldCheckIcon
-                    size="15"
-                    strokeWidth="1.8"
-                    class="mt-0.5 shrink-0"
-                />
-                <span
-                    >{identifierField.hint} We'll text a one-time code to verify
-                    it.</span
-                >
+            <p class="-mt-2 flex items-center gap-2 px-1 text-xs font-medium text-ink-faint">
+                <MessageCircleIcon size={14} strokeWidth={2} class="shrink-0" />
+                We'll text a code to this number.
             </p>
 
             {#if error}
@@ -294,10 +319,20 @@
             </button>
         </form>
     {:else if step === "otp"}
-        <h1 class="auth-title">Verify your number.</h1>
-        <p class="auth-subtitle">
-            Enter the {otpLength}-digit code we texted to
-            <span class="font-semibold text-ink">+91 {mobileNumber}</span>.
+        <h1 class="auth-title">
+            <span class="block">Verify</span>
+            <span class="block text-ink-faint/70">your number</span>
+        </h1>
+        <p class="mt-3.5 text-sm font-medium text-ink-muted">
+            Code sent to
+            <span class="font-mono font-semibold text-ink">+91 {maskedMobile}</span>
+            ·
+            <button
+                type="button"
+                class="auth-link"
+                disabled={isVerifying}
+                onclick={backToDetails}>Change</button
+            >
         </p>
 
         <form
@@ -307,10 +342,15 @@
                 void verifyNumber();
             }}
         >
-            <div>
-                <label class="auth-label" for="register-otp"
-                    >One-time code</label
-                >
+            <div class="relative flex gap-2">
+                {#each Array(otpLength) as _, i}
+                    <span
+                        class="otp-box"
+                        class:filled={i < otp.length}
+                        class:active={otpFocused && i === Math.min(otp.length, otpLength - 1)}
+                        aria-hidden="true">{otp[i] ?? ""}</span
+                    >
+                {/each}
                 <input
                     id="register-otp"
                     bind:value={otp}
@@ -318,10 +358,13 @@
                     inputmode="numeric"
                     autocomplete="one-time-code"
                     maxlength={otpLength}
-                    placeholder={"•".repeat(otpLength)}
+                    aria-label="{otpLength}-digit code"
                     disabled={isVerifying}
                     required
-                    class="auth-code-input"
+                    oninput={() => (otp = otp.replace(/\D/g, "").slice(0, otpLength))}
+                    onfocus={() => (otpFocused = true)}
+                    onblur={() => (otpFocused = false)}
+                    class="absolute inset-0 h-full w-full cursor-text opacity-0"
                 />
             </div>
 
@@ -344,61 +387,71 @@
                     <Spinner />
                     <span>Verifying…</span>
                 {:else}
-                    <span>Verify number</span>
+                    <span>Verify</span>
+                    <CheckIcon size="18" strokeWidth="2.4" />
                 {/if}
             </button>
 
-            <div
-                class="flex items-center justify-between gap-4 px-1 text-xs font-semibold"
+            <button
+                type="button"
+                class="-mt-1 self-center text-[13px] font-semibold text-ink-faint transition-colors hover:text-primary-ink disabled:hover:text-ink-faint"
+                disabled={resendSeconds > 0 || isSubmitting || isVerifying}
+                onclick={() => void resendOtp()}
             >
-                <button
-                    type="button"
-                    class="text-ink-muted transition-colors hover:text-primary-ink disabled:opacity-50"
-                    disabled={resendSeconds > 0 || isSubmitting || isVerifying}
-                    onclick={() => void resendOtp()}
-                >
-                    {resendSeconds > 0
-                        ? `Resend code in ${resendSeconds}s`
-                        : isSubmitting
-                          ? "Sending…"
-                          : "Resend code"}
-                </button>
-                <button
-                    type="button"
-                    class="text-ink-muted transition-colors hover:text-primary-ink"
-                    disabled={isVerifying}
-                    onclick={backToDetails}
-                >
-                    Change details
-                </button>
-            </div>
+                {#if resendSeconds > 0}
+                    Resend code in <span class="font-mono text-ink"
+                        >{Math.floor(resendSeconds / 60)}:{String(resendSeconds % 60).padStart(2, "0")}</span
+                    >
+                {:else}
+                    {isSubmitting ? "Sending…" : "Resend code"}
+                {/if}
+            </button>
         </form>
     {:else}
         <div
-            class="flex h-12 w-12 items-center justify-center rounded-2xl bg-success-soft text-success"
+            class="mx-auto grid h-19 w-19 place-items-center rounded-circle bg-success-soft text-success shadow-[0_0_0_8px_rgb(11_120_68/0.06)]"
         >
-            <CircleCheckIcon size="22" strokeWidth="2" />
+            <CheckIcon size="34" strokeWidth="2.6" />
         </div>
-        <h1 class="auth-title mt-5">You're all set.</h1>
-        <p class="auth-subtitle">
-            {activationRequired
-                ? "Your guest account was created with the user ID below."
-                : "Your Eat Right account is ready. Sign in with the user ID below."}
-        </p>
+        <h1 class="auth-title mt-6 text-center">
+            <span class="block">You're</span>
+            <span class="block text-ink-faint/70">all set</span>
+        </h1>
+        {#if activationRequired}
+            <p class="auth-subtitle text-center">
+                Your guest account was created with the user ID below.
+            </p>
+        {/if}
 
-        <div
-            class="mt-6 rounded-2xl border border-line bg-canvas px-4 py-4 text-center font-mono text-lg font-bold tracking-widest text-ink"
-        >
-            {registeredUserId}
+        <div class="mt-7 rounded-3xl border border-line bg-canvas p-[18px]">
+            <p class="text-xs font-semibold text-ink-faint">Your user ID</p>
+            <div class="mt-1.5 flex items-center justify-between gap-3">
+                <span class="min-w-0 truncate font-mono text-2xl font-semibold tracking-[0.06em] text-ink"
+                    >{registeredUserId}</span
+                >
+                <button
+                    type="button"
+                    class="grid h-9 w-9 shrink-0 place-items-center rounded-circle border border-line bg-surface text-ink-muted transition-colors hover:text-ink"
+                    aria-label={idCopied ? "Copied" : "Copy user ID"}
+                    onclick={() => void copyUserId()}
+                >
+                    {#if idCopied}
+                        <CheckIcon size={16} strokeWidth={2.6} class="text-success" />
+                    {:else}
+                        <CopyIcon size={16} strokeWidth={2} />
+                    {/if}
+                </button>
+            </div>
+            <p
+                class="mt-3.5 border-t border-dashed border-line-strong pt-3.5 text-[13px] font-medium leading-5 text-ink-muted"
+            >
+                {#if passwordHint === "LAST_4_DIGITS"}
+                    Your password is the last 4 digits of your mobile number.
+                {:else}
+                    Your sign-in details have been sent to your mobile number.
+                {/if}
+            </p>
         </div>
-        <p class="mt-3 text-xs leading-5 text-ink-faint">
-            {#if passwordHint === "LAST_4_DIGITS"}
-                Your initial password is the last four digits of your mobile
-                number.
-            {:else}
-                Your login credentials have been sent to your mobile number.
-            {/if}
-        </p>
 
         {#if activationRequired}
             <div class="auth-alert-warning mt-4">

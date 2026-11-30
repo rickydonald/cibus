@@ -47,7 +47,7 @@
     {#if Icon}
         <span
             class="menu-row-icon {isDanger
-                ? 'border-danger/10 bg-danger-soft text-danger'
+                ? 'bg-danger-soft text-danger'
                 : ''}"
         >
             <Icon size={17} width={19} />

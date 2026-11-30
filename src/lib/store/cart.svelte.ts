@@ -99,11 +99,6 @@ class CartStore {
     );
   }
 
-  /**
-   * Method to add item to the cart
-   * @param item 
-   * @returns 
-   */
   add(item: Omit<CartItem, "qty">) {
     const existing = this.getItem(item.id, item.outletid);
     const limit = availableItemQuantity(item.available_qty);
@@ -132,12 +127,6 @@ class CartStore {
     this.persist();
   }
 
-  /**
-   * Method to remove item from the cart
-   * @param itemId 
-   * @param outletId 
-   * @returns 
-   */
   remove(itemId: number, outletId: number) {
     const existing = this.getItem(itemId, outletId);
 
@@ -155,13 +144,6 @@ class CartStore {
     this.persist();
   }
 
-  /**
-   * Method to set the quantity of the cart
-   * @param itemId 
-   * @param outletId 
-   * @param quantity 
-   * @returns 
-   */
   setQuantity(itemId: number, outletId: number, quantity: number) {
     const item = this.getItem(itemId, outletId);
 
@@ -188,9 +170,6 @@ class CartStore {
     this.persist();
   }
 
-  /**
-   * Method to clear the cart
-   */
   clear() {
     this.items = [];
     this.persist();
@@ -207,16 +186,10 @@ class CartStore {
     this.scopedUserId = null;
   }
 
-  /**
-   * Method to calculate and get total items in the cart
-   */
   get totalItems(): number {
     return this.items.reduce((total, item) => total + item.qty, 0);
   }
 
-  /**
-   * Method to calculate and get total amount value of the cart
-   */
   get totalAmount(): number {
     return this.items.reduce(
       (total, item) => total + item.amount * item.qty,
@@ -224,9 +197,6 @@ class CartStore {
     );
   }
 
-  /**
-   * Method to list items by outlet
-   */
   get groupedByOutlet(): Record<string, CartItem[]> {
     return this.items.reduce<Record<string, CartItem[]>>((groups, item) => {
       (groups[item.outletname] ??= []).push(item);
@@ -235,5 +205,4 @@ class CartStore {
   }
 }
 
-/** Exportig the CartStore */
 export const cart = new CartStore();

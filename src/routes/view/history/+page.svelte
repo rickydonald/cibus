@@ -8,7 +8,6 @@
         CheckIcon,
         ChevronRightIcon,
         ClockIcon,
-        ReceiptIcon,
         RefreshCw01Icon,
         XCloseIcon,
     } from "@untitled-theme/icons-svelte";
@@ -22,8 +21,9 @@
         type EatRightOrder,
     } from "#lib/utils/orders.ts";
     import { normalizeStoreName } from "#lib/utils/display-text.ts";
-    import { ReceiptTextIcon } from "@lucide/svelte";
+    import { ArrowRightIcon, ReceiptTextIcon } from "@lucide/svelte";
     import { contentReveal } from "#lib/utils/transitions.ts";
+    import SafeTopBar from "#lib/components/custom/SafeTopBar.svelte";
 
     type OrderFilter = "all" | "active" | "delivered" | "cancelled";
 
@@ -31,13 +31,6 @@
     let isLoading = $state(true);
     let error = $state("");
     let activeFilter = $state<OrderFilter>("all");
-
-    const FILTERS: { id: OrderFilter; label: string }[] = [
-        { id: "all", label: "All" },
-        { id: "active", label: "Active" },
-        { id: "delivered", label: "Delivered" },
-        { id: "cancelled", label: "Cancelled" },
-    ];
 
     const STATE_VISUALS = {
         cancelled: {
@@ -104,6 +97,11 @@
               ),
     );
 
+    function isInProgress(order: EatRightOrder): boolean {
+        const state = orderState(order);
+        return state === "preparing" || state === "payment-pending";
+    }
+
     const orderGroups = $derived.by(() => {
         const sorted = filteredOrders
             .map((order, index) => ({
@@ -120,7 +118,15 @@
             });
 
         const groups: { label: string; orders: EatRightOrder[] }[] = [];
+        // Orders still cooking or awaiting payment come first, whatever their day.
+        const inProgress = sorted
+            .map((entry) => entry.order)
+            .filter(isInProgress);
+        if (inProgress.length > 0) {
+            groups.push({ label: "In progress", orders: inProgress });
+        }
         for (const entry of sorted) {
+            if (isInProgress(entry.order)) continue;
             const date = parseOrderDate(entry.order.created_on);
             const label = date ? dayLabel(date) : "Earlier";
             const last = groups[groups.length - 1];
@@ -178,25 +184,57 @@
     });
 </script>
 
+{#snippet emptyState(
+    title: string,
+    faded: string,
+    text: string,
+    action: string,
+    onclick: () => void,
+    isError: boolean,
+)}
+    <div
+        class="flex min-h-[58vh] flex-col items-center justify-center px-2 text-center"
+        in:contentReveal={{ duration: 360 }}
+    >
+        <div
+            class="grid h-20 w-20 -rotate-6 place-items-center rounded-circle shadow-[0_0_0_4px_var(--color-surface),0_16px_32px_-14px_rgb(120_26_4/0.35)] {isError
+                ? 'bg-danger-soft text-danger'
+                : 'bg-primary-soft text-primary-ink'}"
+            aria-hidden="true"
+        >
+            {#if isError}
+                <XCloseIcon class="h-8 w-8" />
+            {:else}
+                <ReceiptTextIcon size={34} strokeWidth={1.6} />
+            {/if}
+        </div>
+        <h2 class="mt-7 text-[2.75rem] font-light leading-[1.04] tracking-[-0.035em] text-ink">
+            <span class="block">{title}</span>
+            <span class="block text-ink-faint/70">{faded}</span>
+        </h2>
+        <p class="mt-3.5 max-w-xs text-sm font-medium leading-6 text-ink-muted">
+            {text}
+        </p>
+        <button
+            class="btn-primary mt-7 h-14 w-full max-w-xs rounded-circle text-[15px] font-bold"
+            {onclick}
+        >
+            {action}
+            <ArrowRightIcon size={17} strokeWidth={2.4} />
+        </button>
+    </div>
+{/snippet}
+
+<SafeTopBar tone="canvas" />
+
 <div class="min-h-screen pt-(--safe-area-inset-top) text-ink antialiased">
-    <div class="px-5 pt-5 max-w-md mx-auto lg:max-w-2xl">
+    <div class="px-safe pt-5 max-w-md mx-auto lg:max-w-2xl">
         <!-- Page header -->
-        <div class="flex items-center justify-between px-1">
-            <div class="min-w-0">
-                <h1 class="text-xl font-bold tracking-tight text-ink">
-                    Order History
-                </h1>
-                <p class="text-xs font-medium text-ink-muted mt-0.5">
-                    {#if isLoading}
-                        Fetching your past orders...
-                    {:else if orders.length > 0}
-                        {orders.length}
-                        {orders.length === 1 ? "order" : "orders"} placed so far
-                    {:else}
-                        Every order you place lands here
-                    {/if}
-                </p>
-            </div>
+        <div class="flex items-center justify-between">
+            <span class="w-10" aria-hidden="true"></span>
+            <h1 class="text-[17px] font-semibold tracking-tight text-ink">
+                Eat Right <span class="text-ink-faint/70">Orders</span>
+            </h1>
             <button
                 class="icon-btn"
                 aria-label="Refresh order history"
@@ -218,9 +256,7 @@
                 <div class="card mt-2 overflow-hidden">
                     {#each Array(4) as _, i}
                         {#if i > 0}
-                            <div
-                                class="ml-17 border-t border-line/60"
-                            ></div>
+                            <div class="ml-17 border-t border-line/60"></div>
                         {/if}
                         <div class="flex items-center gap-3.5 p-4">
                             <div
@@ -242,54 +278,23 @@
                 </div>
             </div>
         {:else if error}
-            <div
-                class="flex min-h-[55vh] flex-col items-center justify-center text-center px-4"
-                in:contentReveal={{ duration: 320 }}
-            >
-                <div
-                    class="grid h-14 w-14 place-items-center rounded-circle bg-danger-soft text-danger"
-                >
-                    <XCloseIcon class="h-6 w-6" />
-                </div>
-                <h2 class="mt-4 text-base font-bold text-ink">
-                    Could not load orders
-                </h2>
-                <p
-                    class="mt-1 max-w-xs text-xs font-medium text-ink-muted leading-relaxed"
-                >
-                    {error}
-                </p>
-                <button
-                    class="btn-primary mt-5 rounded-circle px-6 py-2.5 text-xs"
-                    onclick={getOrders}
-                >
-                    Try Again
-                </button>
-            </div>
+            {@render emptyState(
+                "Couldn't",
+                "load orders",
+                error,
+                "Try again",
+                getOrders,
+                true,
+            )}
         {:else if orders.length === 0}
-            <div
-                class="flex min-h-[55vh] flex-col items-center justify-center text-center px-4"
-                in:contentReveal={{ duration: 360 }}
-            >
-                <div
-                    class="grid h-14 w-14 place-items-center rounded-circle bg-primary-soft text-primary-ink"
-                >
-                    <ReceiptTextIcon class="h-6 w-6" />
-                </div>
-                <h2 class="mt-4 text-base font-bold text-ink">No orders yet</h2>
-                <p
-                    class="mt-1 max-w-xs text-xs font-medium text-ink-muted leading-relaxed"
-                >
-                    Your Eat Right orders will appear here automatically after
-                    checkout.
-                </p>
-                <button
-                    class="btn-primary mt-5 rounded-circle px-6 py-2.5 text-xs"
-                    onclick={() => goto("/view/home")}
-                >
-                    Browse Outlets
-                </button>
-            </div>
+            {@render emptyState(
+                "Nothing",
+                "yet",
+                "Your orders will show up here.",
+                "Browse counters",
+                () => goto("/view/home"),
+                false,
+            )}
         {:else}
             <div in:contentReveal={{ duration: 280 }}>
                 {#if filteredOrders.length === 0}
@@ -303,9 +308,7 @@
                         <section class="mt-6">
                             <h2 class="section-label pl-4">{group.label}</h2>
 
-                            <div
-                                class="card mt-2 overflow-hidden"
-                            >
+                            <div class="card mt-2 overflow-hidden">
                                 {#each group.orders as order, i (order.order_no)}
                                     {@const price = splitPrice(
                                         order.grand_total,

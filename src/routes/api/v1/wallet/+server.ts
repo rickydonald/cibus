@@ -71,8 +71,13 @@ export async function GET(event) {
 }
 
 export async function POST(event) {
-  const { request } = event;
-  const { amount, confirmAmount } = await request.json();
+  let body: { amount?: unknown; confirmAmount?: unknown };
+  try {
+    body = await event.request.json();
+  } catch {
+    return json({ error: "Invalid JSON body", errorCode: "invalid_json" }, { status: 400 });
+  }
+  const { amount, confirmAmount } = body ?? {};
   const depositAmount = Number(amount);
   const confirmedAmount = Number(confirmAmount);
 

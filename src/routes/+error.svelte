@@ -13,7 +13,7 @@
 
 <main class="error-shell flex min-h-[100vh] min-h-dvh flex-col items-center bg-canvas px-5 text-center sm:px-8">
     <a href="/" data-sveltekit-reload class="rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary" aria-label="Eat Right home">
-        <span class="block font-display text-2xl font-semibold tracking-tight text-ink">Eat Right</span>
+        <span class="block text-2xl font-bold tracking-tight text-ink">Eat Right</span>
         <span class="mt-2 block text-[10px] font-bold uppercase tracking-[0.24em] text-ink-faint">Loyola College</span>
     </a>
 
@@ -25,7 +25,7 @@
             <p class="mt-5 font-mono text-[5rem] font-medium leading-none text-primary-ink sm:text-[6rem]">
                 <span class="sr-only">Error </span>{page.status}
             </p>
-            <h1 id="error-title" class="mt-5 text-balance font-display text-[1.9rem] leading-[1.15] tracking-tight text-ink sm:text-[2.25rem]">{error.title}</h1>
+            <h1 id="error-title" class="mt-5 text-balance text-[1.9rem] font-light leading-[1.1] tracking-[-0.03em] text-ink sm:text-[2.25rem]">{error.title}</h1>
             <p class="mx-auto mt-4 max-w-sm text-pretty text-sm leading-6 text-ink-muted">{error.description}</p>
 
             <div class="mt-8 flex flex-col gap-3">

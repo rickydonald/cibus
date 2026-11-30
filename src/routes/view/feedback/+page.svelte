@@ -235,30 +235,27 @@
         <!-- Header -->
         <div class="page-header">
             <div
-                class="safe-top-offset flex items-center gap-4 px-6 py-4 max-w-md mx-auto lg:max-w-2xl"
+                class="safe-top-offset flex items-center justify-between gap-3 px-safe py-4 max-w-md mx-auto lg:max-w-2xl"
             >
                 <a
                     href="/view/settings"
                     class="icon-btn"
                     aria-label="Back to settings"
                 >
-                    <ArrowLeftIcon class="h-4 w-4" />
+                    <ArrowLeftIcon class="h-5 w-5 text-ink-muted" />
                 </a>
 
-                <div>
-                    <h1 class="text-lg font-bold tracking-tight text-ink">
-                        Feedback
-                    </h1>
-                    <p class="text-xs font-medium text-ink-muted">
-                        Tell us what's working and what isn't
-                    </p>
-                </div>
+                <h1 class="text-[17px] font-semibold tracking-tight text-ink">
+                    Eat Right <span class="text-ink-faint/70">Feedback</span>
+                </h1>
+
+                <span class="w-10 shrink-0" aria-hidden="true"></span>
             </div>
         </div>
 
         <div>
             <ContentWrapper>
-                <div class="px-5 pb-12 pt-4 max-w-md mx-auto lg:max-w-2xl">
+                <div class="px-safe pb-12 pt-4 max-w-md mx-auto lg:max-w-2xl">
                     {#if isSubmitted}
                         <!-- Confirmation -->
                         <section

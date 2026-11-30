@@ -60,7 +60,6 @@ export const GET: RequestHandler = async ({ request, url }) => {
     }
 };
 
-/** Function to Create a Feedback Record */
 export const POST: RequestHandler = async (event) => {
     const contentLength = Number(event.request.headers.get("content-length") ?? 0);
     if (Number.isFinite(contentLength) && contentLength > MAX_REQUEST_BYTES) {

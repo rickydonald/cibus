@@ -1,3 +1,5 @@
+import { isNormalUser } from "#lib/client/fuzz-search.ts";
+
 const HONORIFICS = new Set([
     "adv",
     "br",
@@ -235,5 +237,8 @@ export function avatarUrl(userId: string | null | undefined): string | null {
         hash = Math.imul(hash, 0x01000193);
     }
     const seed = (hash >>> 0).toString(36);
-    return `https://api.dicebear.com/11.x/notionists-neutral/svg?seed=${seed}&backgroundColor=ffffff&mouthVariant=variant23`;
+    if (isNormalUser(userId))
+        return `https://api.dicebear.com/11.x/notionists-neutral/svg?seed=${seed}&backgroundColor=ffffff&mouthVariant=variant23`;
+    else
+        return `https://api.dicebear.com/11.x/line-face/svg?eyesVariant=happy,mismatch,unevenDots&mouthVariant=pleased,shy,smile,smirk,soft&seed=${seed}`
 }

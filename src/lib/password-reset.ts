@@ -10,6 +10,18 @@ export function isGuestUserId(value: unknown): boolean {
   return userId.startsWith("GUEST");
 }
 
+// Roll numbers: "21-DCH-008", "25-BBA-FR-003", "25-PGDHRM-17", "24DZO003". Staff IDs start with letters.
+const STUDENT_ID_PATTERN = /^\d{2}-?[A-Z]{2,6}-?(?:[A-Z]{2}-?)?\d{2,3}$/;
+
+export function isStudentUserId(value: unknown): boolean {
+  return STUDENT_ID_PATTERN.test(String(value ?? "").trim().toUpperCase());
+}
+
+/** General accounts sign in with a 10-digit mobile number as their user ID. */
+export function isGeneralUserId(value: unknown): boolean {
+  return /^\d{10}$/.test(String(value ?? "").trim());
+}
+
 export function normalizePasswordResetOtp(value: unknown): string {
   return String(value ?? "").replace(/\D/g, "").slice(0, 6);
 }

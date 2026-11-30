@@ -2,7 +2,6 @@
     import AuthShell from "#lib/components/custom/AuthShell.svelte";
     import Spinner from "#lib/components/custom/Spinner.svelte";
     import OtpInput from "#lib/components/custom/OtpInput.svelte";
-    import { withViewTransition } from "#lib/view-transition.ts";
     import {
         isGuestUserId,
         normalizePasswordResetOtp,
@@ -69,10 +68,8 @@
                 data.message ??
                 "Check your registered mobile number for the OTP.";
             if (step === "account") {
-                withViewTransition(() => {
-                    step = "otp";
-                    message = nextMessage;
-                });
+                step = "otp";
+                message = nextMessage;
             } else {
                 message = nextMessage;
             }
@@ -107,10 +104,8 @@
 
             resetToken = data.resetToken;
             otp = "";
-            withViewTransition(() => {
-                message = "OTP verified. Choose your new password.";
-                step = "password";
-            });
+            message = "OTP verified. Choose your new password.";
+            step = "password";
         } catch {
             error = "Unable to reach the OTP verification service.";
         } finally {
@@ -151,10 +146,8 @@
             resetToken = "";
             newPassword = "";
             confirmPassword = "";
-            withViewTransition(() => {
-                message = data.message ?? "Password reset successfully.";
-                step = "complete";
-            });
+            message = data.message ?? "Password reset successfully.";
+            step = "complete";
         } catch {
             error = "Unable to reach the password reset service.";
         } finally {
@@ -168,12 +161,10 @@
     }
 
     function backToAccount() {
-        withViewTransition(() => {
-            step = "account";
-            otp = "";
-            error = "";
-            message = "";
-        });
+        step = "account";
+        otp = "";
+        error = "";
+        message = "";
     }
 
     onMount(() => {
@@ -192,7 +183,7 @@
     });
 </script>
 
-<AuthShell>
+<AuthShell swapKey={step}>
     {#if step !== "complete"}
         <div class="mb-5 flex items-center gap-1.5" aria-hidden="true">
             {#each Array(3) as _, i}
@@ -210,13 +201,17 @@
 
     <h1 class="auth-title">
         {#if step === "account"}
-            Reset your password.
+            <span class="block">Reset</span>
+            <span class="block text-ink-faint/70">your password</span>
         {:else if step === "otp"}
-            Check your messages.
+            <span class="block">Check</span>
+            <span class="block text-ink-faint/70">your messages</span>
         {:else if step === "password"}
-            Choose a new password.
+            <span class="block">Choose</span>
+            <span class="block text-ink-faint/70">a new password</span>
         {:else}
-            Password updated.
+            <span class="block">Password</span>
+            <span class="block text-ink-faint/70">updated</span>
         {/if}
     </h1>
     <p class="auth-subtitle">
@@ -232,11 +227,7 @@
         {/if}
     </p>
 
-    <!--
-        Intro-only: these banners are removed by step changes that run
-        inside a view transition, where a Svelte outro would freeze
-        mid-flight. The view transition crossfade covers their exit.
-    -->
+    <!-- Intro-only: step changes swap the form instantly, so no outro is needed. -->
     {#if message && step !== "complete"}
         <div class="auth-alert-success mt-5" in:slide={{ duration: 260 }}>
             <CircleCheckIcon size="16" class="shrink-0" />

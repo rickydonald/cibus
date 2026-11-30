@@ -162,10 +162,10 @@
 </script>
 
 <AuthShell>
-    <h1 class="auth-title font-medium text-center mb-5">Welcome back.</h1>
-    <!-- <p class="auth-subtitle">
-        Sign in to start your next order.
-    </p> -->
+    <h1 class="auth-title text-center">
+        <span class="block">Welcome</span>
+        <span class="block text-ink-faint/70">back</span>
+    </h1>
 
     {#if justRegistered}
         <div
@@ -180,7 +180,7 @@
     {/if}
 
     <form
-        class="{passkeysSupported ? 'mt-4' : 'mt-7'} flex flex-col gap-5"
+        class="mt-8 flex flex-col gap-5"
         onsubmit={(event) => {
             event.preventDefault();
             if (!isLoginButtonDisabled && !isLoginLoading) handleLogin();
@@ -196,7 +196,7 @@
                 autocomplete="username webauthn"
                 autocapitalize="characters"
                 required
-                class="auth-input font-semibold uppercase"
+                class="auth-input placeholder:font-sans placeholder:tracking-normal font-mono font-semibold uppercase tracking-[0.06em]"
                 disabled={isAuthBusy}
             />
         </div>
@@ -207,7 +207,7 @@
                 {#if !isGuestAccount}
                     <a
                         href={constructForgotPasswordUrl()}
-                        class="text-xs font-semibold text-ink-muted transition-colors hover:text-primary-ink"
+                        class="text-xs font-bold text-primary-ink transition-colors hover:text-primary-strong"
                         >Forgot password?</a
                     >
                 {/if}
@@ -271,18 +271,10 @@
     </form>
 
     {#if passkeysSupported}
-        <div
-            class="flex items-center gap-3 py-1 mt-6"
-            role="separator"
-            aria-label="Or use your password"
-        >
-            <span class="h-px flex-1 bg-line"></span>
-        </div>
-
-        <div class="mt-5 flex flex-col gap-3">
+        <div class="mt-3.5 flex flex-col gap-3">
             <button
                 type="button"
-                class="btn-quiet h-13.5 w-full text-sm"
+                class="btn-quiet h-14 w-full rounded-circle border-line-strong text-[15px] font-bold"
                 onclick={handlePasskeyLogin}
                 disabled={isAuthBusy}
                 aria-describedby="passkey-signin-hint"
@@ -291,7 +283,7 @@
                     <Spinner size={17} />
                     <span>Waiting for your passkey…</span>
                 {:else}
-                    <KeyRoundIcon size={18} strokeWidth={2.1} />
+                    <KeyRoundIcon size={19} strokeWidth={2} class="text-primary" />
                     <span>Sign in with a passkey</span>
                 {/if}
             </button>
@@ -309,8 +301,8 @@
 
     {#snippet footer()}
         <p class="text-center text-sm text-ink-muted">
-            New to Eat Right?
-            <a href="/register" class="auth-link">Create an account</a>
+            New here?
+            <a href="/register" class="auth-link">Join Eat Right</a>
         </p>
     {/snippet}
 </AuthShell>

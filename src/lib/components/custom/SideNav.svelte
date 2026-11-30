@@ -115,7 +115,7 @@
         </span>
         <span class="min-w-0">
             <span
-                class="block font-display text-[1.25rem] font-semibold leading-none tracking-[-0.01em] text-ink"
+                class="block text-[1.25rem] font-bold leading-none tracking-[-0.01em] text-ink"
             >
                 Eat Right
             </span>
@@ -224,7 +224,7 @@
                     : 'border-line hover:bg-canvas'}"
             >
                 <span
-                    class="flex h-9.5 w-9.5 shrink-0 items-center justify-center rounded-circle font-display text-[15px] font-semibold text-primary-ink {isSettingsActive
+                    class="flex h-9.5 w-9.5 shrink-0 items-center justify-center rounded-circle text-[15px] font-semibold text-primary-ink {isSettingsActive
                         ? 'bg-surface'
                         : 'bg-primary-soft'}"
                 >

@@ -26,6 +26,14 @@ export type OrderStatusFields = {
     delivered?: string | null;
 };
 
+// The one wording for each state; every screen showing order status reads it.
+export const ORDER_STATE_LABEL: Record<OrderState, string> = {
+    cancelled: "Cancelled",
+    delivered: "Collected",
+    "payment-pending": "Payment pending",
+    preparing: "Preparing",
+};
+
 export const ORDER_TIME_ZONE = "Asia/Kolkata";
 
 const INDIA_OFFSET_MS = 5.5 * 60 * 60 * 1000;

@@ -23,7 +23,7 @@
     {#if lines && lines.length}
         <section class="flex flex-col items-center px-1 pb-2 text-center">
             <h2
-                class="font-display text-xl font-semibold tracking-tight text-ink"
+                class="text-xl font-semibold tracking-tight text-ink"
             >
                 {lines[0]}
             </h2>

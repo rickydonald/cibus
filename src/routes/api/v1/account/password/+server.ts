@@ -8,6 +8,10 @@ import {
     foodcourtAuthErrorResponse,
     resolveEatRightSessionFromEvent,
 } from "#lib/server/eatright.ts";
+import {
+    DEFAULT_RATE_LIMIT_WINDOW_MS,
+    enforceRateLimits,
+} from "#lib/server/rate-limit.ts";
 
 const noStore = { "Cache-Control": "no-store" };
 
@@ -59,6 +63,14 @@ export const POST: RequestHandler = async (event) => {
             { status: 403, headers: noStore },
         );
     }
+
+    const rateLimited = enforceRateLimits(event, [{
+        namespace: "account-password:user",
+        identifier: session.userid,
+        limit: 5,
+        windowMs: DEFAULT_RATE_LIMIT_WINDOW_MS,
+    }]);
+    if (rateLimited) return rateLimited;
 
     try {
         const payload = await foodcourtApiRequest<ChangePasswordResponse>(

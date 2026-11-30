@@ -29,12 +29,12 @@
     } from "#lib/utils/display-text.ts";
     import { contentReveal, slideDown } from "#lib/utils/transitions.ts";
     import {
+        ORDER_STATE_LABEL,
         ORDER_TIME_ZONE,
         isActiveOrder,
         orderState,
         parseOrderDate,
         pickupCode,
-        type OrderState,
     } from "#lib/utils/orders.ts";
     import helpers from "#lib/helpers.ts";
 
@@ -79,9 +79,6 @@
     let shopNoByOutlet = $state(new Map<number, number>());
     let pager = $state<HTMLElement>();
     let activeIndex = $state(0);
-    let isStatusRefreshing = $state(false);
-    let lastStatusCheck = $state<Date | null>(null);
-    let liveStatusUnavailable = $state(false);
     let statusPoller: VisibilityPoller | null = null;
 
     // Only a fresh checkout hands this over (see the cart's placeOrder). It is
@@ -160,13 +157,6 @@
 
     function outletShopNo(order: OrderDetails) {
         return shopNoByOutlet.get(Number(order.outletid)) ?? null;
-    }
-
-    function stateLabel(state: OrderState) {
-        if (state === "delivered") return "Collected";
-        if (state === "cancelled") return "Cancelled";
-        if (state === "payment-pending") return "Payment pending";
-        return "Preparing";
     }
 
     // Counters still to collect come first, so the receipt that opens is
@@ -287,10 +277,6 @@
         }
     }
 
-    const allDelivered = $derived(
-        orders.length > 0 && orders.every(isDelivered),
-    );
-
     const hasActiveOrders = $derived(orders.some(isActiveOrder));
 
     const anyCancelled = $derived(orders.some(isCancelled));
@@ -382,8 +368,6 @@
                     };
                 }));
             activeIndex = 0;
-            lastStatusCheck = new Date();
-            liveStatusUnavailable = false;
         } catch (err) {
             error =
                 err instanceof Error
@@ -435,91 +419,67 @@
     }
 
     async function refreshOrderStatus() {
-        try {
-            // One small list request covers every counter in a multi-outlet
-            // order; full receipt data is not repeatedly downloaded.
-            const response = await fetchEatRight("/api/v1/orders");
-            const data = await response.json();
-            if (!response.ok || data.error) {
-                throw new Error(data.error ?? "Unable to refresh order status");
-            }
-
-            const latestOrders: OrderHistoryEntry[] = Array.isArray(data.orders)
-                ? data.orders
-                : Array.isArray(data)
-                  ? data
-                  : [];
-            const latestByOrderNo = new Map(
-                latestOrders.map((order) => [order.order_no, order]),
-            );
-            const newlyDelivered = new Set<string>();
-            const newlyCancelled = new Set<string>();
-
-            orders = orders.map((order) => {
-                const latest = latestByOrderNo.get(order.order_no);
-                if (!latest) return order;
-
-                const next: OrderDetails = {
-                    ...order,
-                    delivered:
-                        latest.delivered?.toUpperCase() ?? order.delivered,
-                    order_status: latest.order_status ?? order.order_status,
-                    payment_status:
-                        latest.payment_status ?? order.payment_status,
-                };
-
-                const nextState = orderState(next);
-                if (orderState(order) === nextState) return order;
-
-                if (nextState === "delivered") {
-                    newlyDelivered.add(order.order_no);
-                } else if (nextState === "cancelled") {
-                    newlyCancelled.add(order.order_no);
-                }
-                return next;
-            });
-
-            lastStatusCheck = new Date();
-            liveStatusUnavailable = false;
-
-            if (newlyCancelled.size > 0) {
-                toast.error(
-                    newlyCancelled.size === 1
-                        ? "Your order was cancelled"
-                        : `${newlyCancelled.size} orders were cancelled`,
-                );
-            }
-
-            if (newlyDelivered.size > 0) {
-                // Fetch details just once at the transition so the delivery
-                // timestamp appears without polling the heavier endpoint.
-                await hydrateDeliveredOrders(newlyDelivered);
-                toast.success(
-                    newlyDelivered.size === 1
-                        ? "Your order has been delivered"
-                        : `${newlyDelivered.size} orders have been delivered`,
-                );
-            }
-        } catch (err) {
-            liveStatusUnavailable = true;
-            throw err;
+        // One small list request covers every counter in a multi-outlet
+        // order; full receipt data is not repeatedly downloaded.
+        const response = await fetchEatRight("/api/v1/orders");
+        const data = await response.json();
+        if (!response.ok || data.error) {
+            throw new Error(data.error ?? "Unable to refresh order status");
         }
-    }
 
-    async function manuallyRefreshStatus() {
-        if (isStatusRefreshing) return;
-        isStatusRefreshing = true;
-        try {
-            if (statusPoller) {
-                await statusPoller.refresh();
-            } else {
-                await refreshOrderStatus();
+        const latestOrders: OrderHistoryEntry[] = Array.isArray(data.orders)
+            ? data.orders
+            : Array.isArray(data)
+              ? data
+              : [];
+        const latestByOrderNo = new Map(
+            latestOrders.map((order) => [order.order_no, order]),
+        );
+        const newlyDelivered = new Set<string>();
+        const newlyCancelled = new Set<string>();
+
+        orders = orders.map((order) => {
+            const latest = latestByOrderNo.get(order.order_no);
+            if (!latest) return order;
+
+            const next: OrderDetails = {
+                ...order,
+                delivered:
+                    latest.delivered?.toUpperCase() ?? order.delivered,
+                order_status: latest.order_status ?? order.order_status,
+                payment_status:
+                    latest.payment_status ?? order.payment_status,
+            };
+
+            const nextState = orderState(next);
+            if (orderState(order) === nextState) return order;
+
+            if (nextState === "delivered") {
+                newlyDelivered.add(order.order_no);
+            } else if (nextState === "cancelled") {
+                newlyCancelled.add(order.order_no);
             }
-            if (liveStatusUnavailable) {
-                toast.error("Could not refresh order status");
-            }
-        } finally {
-            isStatusRefreshing = false;
+            return next;
+        });
+
+
+        if (newlyCancelled.size > 0) {
+            toast.error(
+                newlyCancelled.size === 1
+                    ? "Your order was cancelled"
+                    : `${newlyCancelled.size} orders were cancelled`,
+            );
+        }
+
+        if (newlyDelivered.size > 0) {
+            // Fetch details just once at the transition so the delivery
+            // timestamp appears without polling the heavier endpoint.
+            await hydrateDeliveredOrders(newlyDelivered);
+            toast.success(
+                newlyDelivered.size === 1
+                    ? `Your order has been ${ORDER_STATE_LABEL.delivered.toLowerCase()}`
+                    : `${newlyDelivered.size} orders have been ${ORDER_STATE_LABEL.delivered.toLowerCase()}`,
+            );
         }
     }
 
@@ -540,17 +500,6 @@
             hour12: true,
         }).format(now),
     );
-
-    const lastCheckedLabel = $derived.by(() => {
-        if (!lastStatusCheck) return "Checking status";
-        const seconds = Math.max(
-            0,
-            Math.floor((now.getTime() - lastStatusCheck.getTime()) / 1000),
-        );
-        if (seconds < 10) return "Checked just now";
-        if (seconds < 60) return `Checked ${seconds}s ago`;
-        return `Checked ${Math.floor(seconds / 60)}m ago`;
-    });
 
     const previewRemainingMs = $derived(
         Math.max(previewDeadline - now.getTime(), 0),
@@ -625,38 +574,50 @@
 {#snippet progressSteps(order: OrderDetails)}
     {@const state = orderState(order)}
     {@const reached = state === "payment-pending" ? 0 : state === "delivered" ? 3 : 1}
-    {@const steps = [reached === 0 ? "Paying" : "Paid", "Preparing", "Collected"]}
-    <ol class="mt-4 flex items-center gap-2" aria-label="Order progress">
+    {@const steps = [reached === 0 ? "Paying" : "Paid", ORDER_STATE_LABEL.preparing, ORDER_STATE_LABEL.delivered]}
+    <!-- Middle step pinned to the receipt's centre line; the lines either side absorb the label widths. -->
+    <ol class="mt-4 grid grid-cols-[1fr_auto_1fr] items-center gap-2" aria-label="Order progress">
         {#each steps as step, i}
+            {@const line = i === 0 ? 0 : 1}
             <li
-                class={`flex shrink-0 items-center gap-1.5 text-[11px] font-bold ${i < reached ? "text-ink" : i === reached ? "text-warning" : "text-ink-faint"}`}
+                class="flex min-w-0 items-center gap-2"
                 aria-current={i === reached ? "step" : undefined}
             >
-                {#if i < reached}
+                {#if i === 2}
                     <span
-                        class="grid h-4 w-4 place-items-center rounded-circle bg-ink text-white"
-                    >
-                        <CheckIcon size={10} strokeWidth={3.5} />
-                    </span>
-                {:else if i === reached}
-                    <span
-                        class="grid h-4 w-4 place-items-center rounded-circle bg-warning-soft ring-[1.5px] ring-warning"
-                    >
-                        <span class="h-1.5 w-1.5 rounded-circle bg-warning"></span>
-                    </span>
-                {:else}
-                    <span
-                        class="h-4 w-4 rounded-circle border-[1.5px] border-dashed border-line-strong"
+                        class={`min-w-2.5 flex-1 border-t-[1.5px] ${line < reached ? "border-solid border-ink" : "border-dotted border-line-strong"}`}
+                        aria-hidden="true"
                     ></span>
                 {/if}
-                {step}
+                <span
+                    class={`flex shrink-0 items-center gap-1.5 text-[11px] font-bold ${i < reached ? "text-ink" : i === reached ? "text-warning" : "text-ink-faint"}`}
+                >
+                    {#if i < reached}
+                        <span
+                            class="grid h-4 w-4 place-items-center rounded-circle bg-ink text-white"
+                        >
+                            <CheckIcon size={10} strokeWidth={3.5} />
+                        </span>
+                    {:else if i === reached}
+                        <span
+                            class="grid h-4 w-4 place-items-center rounded-circle bg-warning-soft ring-[1.5px] ring-warning"
+                        >
+                            <span class="h-1.5 w-1.5 rounded-circle bg-warning"></span>
+                        </span>
+                    {:else}
+                        <span
+                            class="h-4 w-4 rounded-circle border-[1.5px] border-dashed border-line-strong"
+                        ></span>
+                    {/if}
+                    {step}
+                </span>
+                {#if i === 0}
+                    <span
+                        class={`min-w-2.5 flex-1 border-t-[1.5px] ${line < reached ? "border-solid border-ink" : "border-dotted border-line-strong"}`}
+                        aria-hidden="true"
+                    ></span>
+                {/if}
             </li>
-            {#if i < steps.length - 1}
-                <li
-                    class={`min-w-2.5 flex-1 border-t-[1.5px] ${i < reached ? "border-solid border-ink" : "border-dotted border-line-strong"}`}
-                    aria-hidden="true"
-                ></li>
-            {/if}
         {/each}
     </ol>
 {/snippet}
@@ -674,7 +635,7 @@
         type="button"
         role={measuring ? undefined : "tab"}
         aria-selected={measuring ? undefined : selected}
-        aria-label={`${name}, ${stateLabel(state)}`}
+        aria-label={`${name}, ${ORDER_STATE_LABEL[state]}`}
         tabindex={measuring ? -1 : undefined}
         data-chip={measuring ? undefined : index}
         class={`order-chip flex h-11 shrink-0 items-center rounded-circle border p-[5px] text-left active:scale-95 ${selected ? "border-ink bg-ink text-white" : "border-line bg-surface text-ink"}`}
@@ -707,7 +668,7 @@
                 >
                 <span
                     class={`mt-px block whitespace-nowrap pl-2 pr-2.5 text-[11px] font-semibold transition-colors duration-300 ${selected ? "text-white/70" : "text-ink-muted"}`}
-                    >{stateLabel(state)}</span
+                    >{ORDER_STATE_LABEL[state]}</span
                 >
             </span>
         </span>
@@ -736,7 +697,7 @@
 {/if}
 
 <div class="min-h-screen pt-[var(--safe-area-inset-top)] text-ink antialiased">
-    <div class="px-4 pb-12 pt-4 max-w-md mx-auto">
+    <div class="px-4 pb-nav pt-4 max-w-md mx-auto">
         {#if isCelebrating}
             <!-- Held back so the receipt starts its drop as the veil lifts,
                  rather than having already landed behind it. -->
@@ -935,7 +896,7 @@
                                         class="mt-3 inline-flex items-center gap-1.5 rounded-circle bg-danger-soft px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-danger"
                                     >
                                         <XCloseIcon class="h-3 w-3" />
-                                        Cancelled
+                                        {ORDER_STATE_LABEL.cancelled}
                                     </span>
                                 {:else}
                                     {@render progressSteps(order)}
@@ -956,7 +917,7 @@
                                     <p
                                         class="mt-2 text-sm font-bold uppercase tracking-[0.12em] text-danger"
                                     >
-                                        Cancelled
+                                        {ORDER_STATE_LABEL.cancelled}
                                     </p>
                                     <p class="mt-1 text-xs font-medium text-ink-muted">
                                         This order will not be prepared.
@@ -971,14 +932,14 @@
                                         </p>
                                         <span
                                             class="stamp absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 bg-surface text-xs text-ink-muted"
-                                            >Collected</span
+                                            >{ORDER_STATE_LABEL.delivered}</span
                                         >
                                     </div>
                                     {#if order.delivereddate}
                                         <p
                                             class="mt-2.5 text-xs font-medium text-ink-faint"
                                         >
-                                            Collected {formatOrderDate(
+                                            {ORDER_STATE_LABEL.delivered} {formatOrderDate(
                                                 order.delivereddate,
                                             )}
                                         </p>
@@ -1222,22 +1183,24 @@
                     </div>
                 {/if}
 
-                <!-- Actions -->
+                <!-- Actions float like the bottom tab bar, over the same frosted fade. -->
+                <div class="nav-scrim pointer-events-none fixed inset-x-0 bottom-0 z-30" aria-hidden="true"></div>
                 <div
-                    class="grid grid-cols-2 gap-3 pt-1"
+                    class="fixed inset-x-0 z-40 mx-auto grid max-w-md grid-cols-2 gap-3 px-5"
+                    style="bottom: var(--bottom-nav-gap);"
                     in:slideDown={{
                         delay: dropDelay(orders.length + 1),
                     }}
                 >
                     <button
-                        class="btn-quiet py-3.5 text-sm"
+                        class="btn-quiet h-14 rounded-circle bg-surface/85 text-sm shadow-[0_10px_30px_-12px_rgba(28,25,23,0.28),0_2px_6px_rgba(28,25,23,0.06)] backdrop-blur-xl backdrop-saturate-150"
                         onclick={() => goto("/view/history")}
                     >
                         <ReceiptTextIcon size={16} />
                         Order History
                     </button>
                     <button
-                        class="btn-primary py-3.5 text-sm"
+                        class="btn-primary h-14 rounded-circle text-sm shadow-[0_10px_30px_-12px_rgba(193,40,8,0.55),0_2px_6px_rgba(28,25,23,0.08)]"
                         onclick={() => goto("/view/home")}
                     >
                         Back to Home

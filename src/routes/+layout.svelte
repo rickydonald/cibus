@@ -1,7 +1,9 @@
 <script lang="ts">
+	// Self-hosted so the first paint never waits on Google and the service worker can cache them.
+	import "@fontsource-variable/plus-jakarta-sans";
+	import "@fontsource-variable/geist-mono";
 	import "./layout.css";
 	import "@ricky-donald/hades/styles.css"
-	import favicon from "#lib/assets/logos/icon.png";
 	import { Toaster } from "svelte-sonner";
 	import { onMount } from "svelte";
 	import { onNavigate } from "$app/navigation";
@@ -12,6 +14,9 @@
 	import { iosSplashScreens } from "#lib/pwa.ts";
 
 	let { children } = $props();
+
+	// Pages whose top is red, so the browser status bar matches it.
+	const RED_TOP_ROUTES = new Set(["/view/home", "/view/settings"]);
 
 	// Not in onMount: a child's onMount runs before its parent's, so pages
 	// asking about install state on mount would beat the listener into place.
@@ -123,20 +128,10 @@
 </script>
 
 <svelte:head>
-	<link rel="preconnect" href="https://fonts.googleapis.com" />
-	<link
-		rel="preconnect"
-		href="https://fonts.gstatic.com"
-		crossorigin="anonymous"
-	/>
-	<link
-		href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..700;1,9..144,300..700&family=Geist+Mono:wght@400..700&family=Plus+Jakarta+Sans:wght@200..800&display=swap"
-		rel="stylesheet"
-	/>
-	<link rel="icon" href={favicon} />
+	<link rel="icon" href="/icons/96.png" />
 	<link rel="manifest" href="/manifest.json" />
 	<!-- Home's awning runs under the status bar, so tint the browser chrome red there. -->
-	<meta name="theme-color" content={page.url.pathname === "/view/home" ? "#e1320e" : "#f8f7f4"} />
+	<meta name="theme-color" content={RED_TOP_ROUTES.has(page.url.pathname) ? "#e1320e" : "#f8f7f4"} />
 	<meta
 		name="viewport"
 		content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no"

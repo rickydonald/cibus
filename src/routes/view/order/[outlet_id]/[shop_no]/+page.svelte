@@ -1,6 +1,6 @@
 <script lang="ts">
     import type { PageProps } from "./$types";
-    import { cart } from "#lib/stores/cart.svelte";
+    import { cart } from "#lib/store/cart.svelte.ts";
     import { availableItemQuantity } from "#lib/cart-quantity.ts";
     import { onMount } from "svelte";
     import {
@@ -49,6 +49,7 @@
     let isLoading = $state(true);
     let loadError = $state("");
     let isHeaderCollapsed = $state(false);
+    let isScrolled = $state(false);
     let isSearchOpen = $state(false);
     let searchInput = $state<HTMLInputElement>();
     let stickyHeader = $state<HTMLElement>();
@@ -281,6 +282,7 @@
         // Clamp out iOS rubber-band overscroll so the bounce never reads as a direction change.
         const maxY = document.documentElement.scrollHeight - window.innerHeight;
         const y = Math.min(Math.max(window.scrollY, 0), Math.max(maxY, 0));
+        isScrolled = y > 4;
         const delta = y - lastScrollY;
         lastScrollY = y;
         if (delta === 0) return;
@@ -307,8 +309,9 @@
 <div class="min-h-[100vh] min-h-dvh text-ink antialiased">
     <div
         bind:this={stickyHeader}
-        class="sticky-header sticky top-0 z-40 border-b border-line bg-canvas/95 backdrop-blur-xl"
+        class="sticky-header sticky top-0 z-40"
         class:collapsed={isHeaderCollapsed && !isLoading}
+        class:scrolled={isScrolled}
     >
         <div class="mx-auto max-w-lg lg:max-w-4xl">
             <header class="safe-top-offset px-5 pb-3.5">
@@ -385,7 +388,7 @@
                 <!-- Counter title -->
                 <div class="mt-4 flex items-center gap-3.5">
                     <div
-                        class="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-primary-soft"
+                        class="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-surface shadow-[0_1px_2px_rgba(28,25,23,0.06),0_6px_16px_-8px_rgba(120,26,4,0.25)]"
                     >
                         <img
                             src={helpers.mapStoreIcon(String(params.shop_no))}
@@ -535,7 +538,7 @@
                     {/if}
                 </div>
                 <h2
-                    class="mt-4 font-display text-2xl font-semibold tracking-[-0.01em] text-ink"
+                    class="mt-4 text-2xl font-semibold tracking-[-0.01em] text-ink"
                 >
                     {#if items.length === 0}
                         Menu unavailable
@@ -732,10 +735,22 @@
     }
 
     /* Shows with a soft spring; hides a touch quicker so it gets out of the way. */
+    /* Counter tint at the top, fading into the page by the chips; no line until the menu scrolls under. */
     .sticky-header {
+        background: linear-gradient(
+            180deg,
+            color-mix(in srgb, var(--color-primary) 18%, var(--color-canvas)),
+            var(--color-primary-soft) 55%,
+            var(--color-canvas)
+        );
         transform: translate3d(0, 0, 0);
         will-change: transform;
-        transition: transform 420ms cubic-bezier(0.32, 0.72, 0, 1);
+        transition:
+            transform 420ms cubic-bezier(0.32, 0.72, 0, 1),
+            box-shadow 220ms ease;
+    }
+    .sticky-header.scrolled {
+        box-shadow: 0 10px 24px -14px rgba(28, 25, 23, 0.28);
     }
     .sticky-header.collapsed {
         transform: translate3d(0, calc(-100% - 1px), 0);

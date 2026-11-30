@@ -18,6 +18,7 @@
     } from "#lib/utils/eatright-client.ts";
     import { toast } from "svelte-sonner";
     import Spinner from "#lib/components/custom/Spinner.svelte";
+    import SafeTopBar from "#lib/components/custom/SafeTopBar.svelte";
     import {
         clearPendingPayment,
         getPendingPayment,
@@ -205,6 +206,41 @@
             isLoading = false;
         }
     }
+
+    // Dates arrive as "2026-06-20 12:00 PM": group by the day part, show the time part.
+    const DAY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})\s*(.*)$/;
+
+    function dayLabel(date: Date): string {
+        const today = new Date();
+        const yesterday = new Date();
+        yesterday.setDate(today.getDate() - 1);
+        if (date.toDateString() === today.toDateString()) return "Today";
+        if (date.toDateString() === yesterday.toDateString()) return "Yesterday";
+        return new Intl.DateTimeFormat("en-IN", {
+            day: "numeric",
+            month: "short",
+            ...(date.getFullYear() !== today.getFullYear() && { year: "numeric" }),
+        }).format(date);
+    }
+
+    // Unparseable dates land in "Earlier" and keep their full text.
+    function transactionTime(tx: WalletTransaction): string {
+        return DAY_PATTERN.exec(tx.date ?? "")?.[4] || tx.date;
+    }
+
+    const transactionGroups = $derived.by(() => {
+        const groups: { label: string; items: WalletTransaction[] }[] = [];
+        for (const tx of transactions) {
+            const match = DAY_PATTERN.exec(tx.date ?? "");
+            const label = match
+                ? dayLabel(new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3])))
+                : "Earlier";
+            const last = groups[groups.length - 1];
+            if (last?.label === label) last.items.push(tx);
+            else groups.push({ label, items: [tx] });
+        }
+        return groups;
+    });
 
     function transactionKey(transaction: WalletTransaction): string {
         return [
@@ -404,11 +440,17 @@
     });
 </script>
 
-<div class="min-h-screen pt-[--safe-area-inset-top] text-ink antialiased">
-    <div class="px-4 max-w-md mx-auto pt-4 lg:max-w-lg">
+<SafeTopBar tone="canvas" />
+
+<div class="min-h-screen pt-(--safe-area-inset-top) text-ink antialiased">
+    <div class="px-safe max-w-md mx-auto pt-5 lg:max-w-lg">
+        <h1 class="flex h-10 items-center justify-center text-[17px] font-semibold tracking-tight text-ink">
+            Eat Right <span class="ml-1 text-ink-faint/70">Wallet</span>
+        </h1>
+
         <!-- Balance hero -->
         <section
-            class="relative overflow-hidden rounded-3xl bg-primary text-white shadow-float"
+            class="relative mt-5 overflow-hidden rounded-3xl bg-primary text-white shadow-float"
         >
             <div
                 class="absolute inset-0 bg-[radial-gradient(circle_at_15%_0%,rgba(255,255,255,0.1),transparent_45%),radial-gradient(circle_at_100%_100%,rgba(255,255,255,0.06),transparent_40%)]"
@@ -617,68 +659,72 @@
                     No transactions recorded yet.
                 </div>
             {:else}
-                <div class="card mt-2 overflow-hidden">
-                    {#each transactions as tx, i}
-                        {@const parsedAmount = splitPrice(tx.amount)}
-                        {@const parsedBalance = splitPrice(tx.balance)}
-                        {@const visual = txVisual(tx)}
-                        {#if i > 0}
-                            <div
-                                class="ml-17 border-t border-line/60"
-                            ></div>
-                        {/if}
-                        <article class="flex items-center gap-3.5 p-4">
-                            <span
-                                class={`grid h-9 w-9 shrink-0 place-items-center rounded-circle ${visual.chip}`}
-                            >
-                                <visual.icon size={16} strokeWidth={2.25} />
-                            </span>
+                {#each transactionGroups as group}
+                    <h3 class="mt-3 pl-4 text-xs font-semibold text-ink-muted">
+                        {group.label}
+                    </h3>
+                    <div class="card mt-1.5 overflow-hidden">
+                        {#each group.items as tx, i (transactionKey(tx))}
+                            {@const parsedAmount = splitPrice(tx.amount)}
+                            {@const parsedBalance = splitPrice(tx.balance)}
+                            {@const visual = txVisual(tx)}
+                            {#if i > 0}
+                                <div class="ml-17 border-t border-line/60"></div>
+                            {/if}
+                            <article class="flex items-center gap-3.5 p-4">
+                                <span
+                                    class={`grid h-9 w-9 shrink-0 place-items-center rounded-circle ${visual.chip}`}
+                                >
+                                    <visual.icon size={16} strokeWidth={2.25} />
+                                </span>
 
-                            <div class="min-w-0 flex-1">
-                                <h3
-                                    class="truncate text-sm font-semibold leading-snug text-ink"
-                                >
-                                    {tx.remarks}
-                                </h3>
-                                <p
-                                    class="mt-0.5 text-[11px] font-medium text-ink-faint"
-                                >
-                                    {tx.date}
-                                </p>
-                            </div>
+                                <div class="min-w-0 flex-1">
+                                    <h4
+                                        class="truncate text-sm font-semibold leading-snug text-ink"
+                                    >
+                                        {tx.remarks}
+                                    </h4>
+                                    <p
+                                        class="mt-0.5 text-[11px] font-medium text-ink-faint"
+                                    >
+                                        {transactionTime(tx)}
+                                    </p>
+                                </div>
 
-                            <div class="shrink-0 text-right">
-                                <p
-                                    class={`text-sm font-mono tabular-nums ${visual.amount}`}
-                                >
-                                    {visual.sign}₹{parsedAmount.main}.{parsedAmount.decimal}
-                                </p>
-                                <p
-                                    class="mt-0.5 text-[10px] font-medium font-mono tabular-nums text-ink-faint"
-                                >
-                                    Bal ₹{parsedBalance.main}.{parsedBalance.decimal}
-                                </p>
-                            </div>
-                        </article>
-                    {/each}
+                                <div class="shrink-0 text-right">
+                                    <p
+                                        class={`text-sm font-mono tabular-nums ${visual.amount}`}
+                                    >
+                                        {visual.sign}₹{parsedAmount.main}.{parsedAmount.decimal}
+                                    </p>
+                                    <p
+                                        class="mt-0.5 text-[10px] font-medium font-mono tabular-nums text-ink-faint"
+                                    >
+                                        Bal ₹{parsedBalance.main}.{parsedBalance.decimal}
+                                    </p>
+                                </div>
+                            </article>
+                        {/each}
+                    </div>
+                {/each}
 
-                    {#if hasMoreTransactions}
-                        <div class="border-t border-line/70 p-2">
-                            <button
-                                type="button"
-                                class="flex h-10 w-full items-center justify-center gap-2 rounded-xl text-sm font-semibold text-primary-ink transition-colors hover:bg-primary-soft disabled:cursor-wait disabled:opacity-60"
-                                onclick={loadMoreTransactions}
-                                disabled={isLoadingMore}
-                            >
-                                {#if isLoadingMore}
-                                    <Spinner size={16} />
-                                {/if}
-                                Show more
-                            </button>
-                        </div>
-                    {/if}
-                </div>
+                {#if hasMoreTransactions}
+                    <div class="card mt-3 p-2">
+                        <button
+                            type="button"
+                            class="flex h-10 w-full items-center justify-center gap-2 rounded-xl text-sm font-semibold text-primary-ink transition-colors hover:bg-primary-soft disabled:cursor-wait disabled:opacity-60"
+                            onclick={loadMoreTransactions}
+                            disabled={isLoadingMore}
+                        >
+                            {#if isLoadingMore}
+                                <Spinner size={16} />
+                            {/if}
+                            Show more
+                        </button>
+                    </div>
+                {/if}
             {/if}
         </section>
     </div>
 </div>
+

@@ -3,7 +3,7 @@
     import { isHubRoute } from "#lib/nav.ts";
     import BottomNav from "#lib/components/custom/BottomNav.svelte";
     import SideNav from "#lib/components/custom/SideNav.svelte";
-    import { cart } from "#lib/stores/cart.svelte";
+    import { cart } from "#lib/store/cart.svelte.ts";
     import OfflineGame from "#lib/components/custom/OfflineGame.svelte";
     import { connection } from "#lib/client/connection.svelte.ts";
     import { game } from "#lib/client/offline-game.svelte.ts";

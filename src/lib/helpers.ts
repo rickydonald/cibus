@@ -1,4 +1,4 @@
-import momo from "#lib/assets/outlet-icons/dumpling.svg";
+import coffee from "#lib/assets/outlet-icons/coffee.svg"
 import fish from "#lib/assets/outlet-icons/fish.svg";
 import hotpot from "#lib/assets/outlet-icons/hotbowl.svg";
 import kebab from "#lib/assets/outlet-icons/kebab.svg";
@@ -13,7 +13,7 @@ const OUTLET_ICON_BASE_URL =
 
 // Bundled icons, shown when the hosted icon cannot load.
 const fallbackIcons: Record<string, string> = {
-    "1": momo,
+    "1": coffee,
     "2": fish,
     "3": hotpot,
     "4": kebab,

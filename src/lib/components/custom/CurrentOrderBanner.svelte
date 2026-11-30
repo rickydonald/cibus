@@ -1,12 +1,12 @@
 <script lang="ts">
     import {
         CheckIcon,
-        ChevronRightIcon,
         XCloseIcon,
     } from "@untitled-theme/icons-svelte";
     import { onMount } from "svelte";
     import { fetchEatRight } from "#lib/utils/eatright-client.ts";
     import {
+        ORDER_STATE_LABEL,
         confirmationUrl,
         isActiveOrder,
         orderState,
@@ -34,6 +34,9 @@
         normalizeStoreName(displayedOrder?.outletname),
     );
     const isDeliveredNotice = $derived(Boolean(deliveredOrder && !current));
+    const statusLabel = $derived(
+        displayedOrder ? ORDER_STATE_LABEL[orderState(displayedOrder)] : "",
+    );
     const extraCount = $derived(Math.max(activeOrders.length - 1, 0));
     const isPaymentPending = $derived(
         current ? orderState(current) === "payment-pending" : false,
@@ -137,7 +140,7 @@
             <a
                 href={confirmationUrl(displayedOrder)}
                 class="flex h-full min-w-0 flex-1 items-center gap-2.5"
-                aria-label={`${isDeliveredNotice ? "Delivered" : isPaymentPending ? "Payment pending" : "Preparing"} order from ${displayedOutletName}`}
+                aria-label={`${statusLabel} order from ${displayedOutletName}`}
             >
                 {#if isDeliveredNotice}
                     <span
@@ -172,11 +175,7 @@
                           ? 'text-on-ink-warning'
                           : 'text-white/50'}"
                 >
-                    {isDeliveredNotice
-                        ? "Delivered"
-                        : isPaymentPending
-                          ? "Payment pending"
-                          : "Preparing"}{!isDeliveredNotice && extraCount > 0
+                    {statusLabel}{!isDeliveredNotice && extraCount > 0
                         ? ` · +${extraCount}`
                         : ""}
                 </span>

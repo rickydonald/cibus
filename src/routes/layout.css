@@ -6,7 +6,9 @@
     --safe-area-inset-left: env(safe-area-inset-left, 0px);
     --safe-area-inset-right: env(safe-area-inset-right, 0px);
     --bottom-nav-content-height: 4rem;
-    --bottom-nav-height: calc(var(--bottom-nav-content-height) + var(--safe-area-inset-bottom));
+    /* The bar floats clear of the edge, and of the iPhone home indicator when there is one. */
+    --bottom-nav-gap: max(1rem, calc(var(--safe-area-inset-bottom) + 0.5rem));
+    --bottom-nav-height: calc(var(--bottom-nav-content-height) + var(--bottom-nav-gap));
     --bottom-nav-clearance: calc(var(--bottom-nav-height) + 1.5rem);
 }
 
@@ -81,13 +83,12 @@
     --shadow-card: 0 1px 2px rgb(28 25 23 / 0.04), 0 8px 24px rgb(28 25 23 / 0.06);
     --shadow-float: 0 18px 44px rgb(28 25 23 / 0.24);
 
-    --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    --font-display: "Fraunces", "Iowan Old Style", Georgia, serif;
+    --font-sans: "Plus Jakarta Sans Variable", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
 
 @theme inline {
-    --font-geist-mono: "Geist Mono", ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
-    --font-mono: "Geist Mono", ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    --font-geist-mono: "Geist Mono Variable", ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    --font-mono: "Geist Mono Variable", ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
 }
 
 /* True circle / pill. */
@@ -135,12 +136,12 @@
         @apply flex w-full items-stretch gap-3.5 pl-4 text-left transition-colors hover:bg-canvas active:bg-line/40 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary disabled:pointer-events-none disabled:opacity-45;
     }
     .menu-row-icon {
-        @apply my-auto grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-primary/10 bg-primary-soft text-primary-ink;
+        @apply my-auto grid h-10 w-10 shrink-0 place-items-center rounded-circle bg-canvas text-ink-muted;
     }
     /* Carries the row's trailing padding so the separator above it reaches
        the card edge while still starting at the label. */
     .menu-row-body {
-        @apply flex min-w-0 flex-1 items-center gap-3 py-3.5 pr-4;
+        @apply flex min-h-16 min-w-0 flex-1 items-center gap-3 py-3 pr-4;
     }
     .menu-row + .menu-row > .menu-row-body {
         @apply border-t border-line;
@@ -160,25 +161,25 @@
 
     /*
      * Auth surfaces — login / register / forgot-password.
-     * Editorial serif headings over labelled porcelain fields.
+     * Large light two-tone headings over labelled porcelain fields.
      */
     .auth-title {
-        @apply font-display text-[2rem] font-normal leading-[1.1] tracking-[-0.01em] text-ink sm:text-[2.35rem];
+        @apply text-[2.75rem] font-light leading-[1.04] tracking-[-0.035em] text-ink;
     }
     .auth-subtitle {
-        @apply mt-2.5 text-sm leading-6 text-ink-muted;
+        @apply mt-3.5 text-sm leading-6 text-ink-muted;
     }
     .auth-label {
-        @apply mb-2 flex items-center justify-between gap-3 text-[13px] font-semibold text-ink;
+        @apply mb-2 flex items-center justify-between gap-3 px-1 text-[13px] font-semibold text-ink-muted;
     }
     .auth-input {
-        @apply h-13.5 w-full rounded-2xl border border-line bg-canvas px-4.5 text-[15px] font-medium text-ink outline-none transition-all duration-200 placeholder:text-sm placeholder:font-normal placeholder:normal-case placeholder:text-ink-faint hover:border-line-strong focus:border-primary focus:bg-surface focus:ring-[3px] focus:ring-primary/12;
+        @apply h-14 w-full rounded-[18px] border border-line bg-canvas px-4 text-base font-medium text-ink outline-none transition-all duration-200 placeholder:text-sm placeholder:font-normal placeholder:normal-case placeholder:text-ink-faint hover:border-line-strong focus:border-primary focus:bg-surface focus:ring-[3px] focus:ring-primary/12;
     }
     .auth-code-input {
         @apply h-14 w-full rounded-2xl border border-line bg-canvas px-4 text-center font-mono text-xl font-bold tracking-[0.4em] tabular-nums text-ink outline-none transition-all duration-200 placeholder:text-base placeholder:font-medium placeholder:tracking-[0.4em] placeholder:text-ink-faint/70 hover:border-line-strong focus:border-primary focus:bg-surface focus:ring-[3px] focus:ring-primary/12;
     }
     .btn-auth {
-        @apply flex h-13.5 w-full items-center justify-center gap-2 rounded-2xl bg-primary px-5 text-sm font-semibold text-white transition-all duration-200 hover:bg-primary-strong active:scale-[0.985] disabled:pointer-events-none disabled:opacity-45;
+        @apply flex h-14 w-full items-center justify-center gap-2 rounded-circle bg-primary px-5 text-base font-bold text-white transition-all duration-200 hover:bg-primary-strong active:scale-[0.985] disabled:pointer-events-none disabled:opacity-45;
         background-image: linear-gradient(180deg, rgb(255 255 255 / 0.16), rgb(255 255 255 / 0) 55%);
         box-shadow:
             0 10px 24px -10px rgb(225 50 14 / 0.5),
@@ -188,6 +189,16 @@
         box-shadow:
             0 14px 30px -12px rgb(181 39 9 / 0.52),
             inset 0 1px 0 rgb(255 255 255 / 0.1);
+    }
+    /* One box per code digit; a transparent input on top does the typing and autofill. */
+    .otp-box {
+        @apply grid h-15 flex-1 place-items-center rounded-2xl border border-line bg-canvas font-mono text-[26px] font-semibold text-ink transition-all duration-150;
+    }
+    .otp-box.filled {
+        @apply bg-surface;
+    }
+    .otp-box.active {
+        @apply border-[1.5px] border-primary bg-surface ring-4 ring-primary-soft;
     }
     .auth-link {
         @apply font-bold text-primary-ink transition-colors hover:text-primary-strong;
@@ -219,6 +230,75 @@
         min-height: 100dvh;
         padding-bottom: var(--bottom-nav-clearance);
         scroll-padding-bottom: var(--bottom-nav-clearance);
+    }
+    /*
+     * Frosted fade behind floating bottom bars. Two layers, each with its own
+     * blur (a blur nested inside another only sees its parent): a long light
+     * ramp so content stays readable, and a dense band under the bar so
+     * nothing reads sharp below it.
+     */
+    .nav-scrim {
+        height: calc(var(--bottom-nav-height) + 3rem);
+        /* It's fixed to the bottom edge; a parent's space-y margin would lift it and leave a sharp strip. */
+        margin: 0;
+    }
+    .nav-scrim::before,
+    .nav-scrim::after {
+        content: "";
+        position: absolute;
+        inset: auto 0 0;
+    }
+    .nav-scrim::before {
+        height: 100%;
+        background: linear-gradient(
+            to bottom,
+            transparent,
+            color-mix(in srgb, var(--color-canvas) 25%, transparent) 45%,
+            color-mix(in srgb, var(--color-canvas) 60%, transparent)
+        );
+        -webkit-backdrop-filter: blur(4px);
+        backdrop-filter: blur(4px);
+        -webkit-mask-image: linear-gradient(to bottom, transparent, #000 85%);
+        mask-image: linear-gradient(to bottom, transparent, #000 85%);
+    }
+    .nav-scrim::after {
+        height: calc(var(--bottom-nav-gap) + 2rem);
+        background: color-mix(in srgb, var(--color-canvas) 75%, transparent);
+        -webkit-backdrop-filter: blur(14px);
+        backdrop-filter: blur(14px);
+        -webkit-mask-image: linear-gradient(to bottom, transparent, #000 65%);
+        mask-image: linear-gradient(to bottom, transparent, #000 65%);
+    }
+    /* Side padding that also clears the notch when the phone is turned sideways. */
+    .px-safe {
+        padding-left: max(1.25rem, calc(var(--safe-area-inset-left) + 0.75rem));
+        padding-right: max(1.25rem, calc(var(--safe-area-inset-right) + 0.75rem));
+    }
+    /* Red top that melts into the page (Settings, Orders, Wallet). */
+    .page-hero {
+        background: linear-gradient(
+            180deg,
+            var(--color-primary) 0%,
+            color-mix(in srgb, var(--color-primary) 94%, #000) 50%,
+            color-mix(in srgb, var(--color-primary) 68%, var(--color-canvas)) 71%,
+            color-mix(in srgb, var(--color-primary) 22%, var(--color-canvas)) 86%,
+            var(--color-canvas) 100%
+        );
+    }
+    /* A card in a sideways-scrolling row; the next one peeks past the edge. */
+    .slide-tile {
+        display: flex;
+        width: 204px;
+        flex-shrink: 0;
+        flex-direction: column;
+        scroll-snap-align: start;
+        border-radius: 28px;
+        border: 1px solid var(--color-line);
+        background: var(--color-surface);
+        padding: 10px;
+        box-shadow:
+            0 1px 2px rgb(28 25 23 / 0.04),
+            0 10px 28px -14px rgb(28 25 23 / 0.18);
     }
     /* Clears the bottom tab bar plus device safe area */
     .pb-nav {
@@ -322,46 +402,6 @@ html[data-nav="cart"]::view-transition-new(root) {
     ::view-transition-group(floating-cart) {
         animation-duration: 320ms;
         animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
-    }
-}
-
-/*
- * Auth flow view transitions — the brand lockup holds perfectly still
- * while only the form column morphs and crossfades between /login,
- * /register, /forgot-password and their in-page steps.
- */
-@media (prefers-reduced-motion: no-preference) {
-    ::view-transition-old(auth-brand),
-    ::view-transition-new(auth-brand) {
-        animation: none;
-    }
-    ::view-transition-group(auth-brand) {
-        animation-duration: 320ms;
-        animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
-    }
-    ::view-transition-group(auth-form) {
-        animation-duration: 320ms;
-        animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
-    }
-    ::view-transition-old(auth-form) {
-        animation: 140ms cubic-bezier(0.4, 0, 1, 1) both auth-form-out;
-    }
-    ::view-transition-new(auth-form) {
-        animation: 300ms cubic-bezier(0.22, 1, 0.36, 1) 80ms both auth-form-in;
-    }
-}
-
-@keyframes auth-form-out {
-    to {
-        opacity: 0;
-        transform: translateY(-10px);
-    }
-}
-
-@keyframes auth-form-in {
-    from {
-        opacity: 0;
-        transform: translateY(12px);
     }
 }
 

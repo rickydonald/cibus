@@ -27,12 +27,6 @@ export function parseWalletTransactionPage(value: string | null): number {
     return Math.min(page, 10_000);
 }
 
-/**
- * Method to paginate wallet transactions
- * @param transactions 
- * @param page 
- * @returns 
- */
 export function paginateWalletTransactions<T extends SortableWalletTransaction>(
     transactions: T[],
     page: number,

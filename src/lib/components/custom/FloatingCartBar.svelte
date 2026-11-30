@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { cart } from "#lib/stores/cart.svelte";
+    import { cart } from "#lib/store/cart.svelte.ts";
     import { page } from "$app/state";
     import { isHubRoute } from "#lib/nav.ts";
     import helpers from "#lib/helpers.ts";
@@ -29,13 +29,15 @@
     const extraAvatars = $derived(Math.max(outletAvatars.length - 3, 0));
 </script>
 
+<!-- Same width and height as the bottom tab bar row, so the two stack as one set. -->
 <div
-    class="pointer-events-none fixed inset-x-0 z-50 px-3.5 lg:hidden"
-    style="bottom: {bottomOffset}"
+    class="pointer-events-none fixed inset-x-0 z-50 lg:hidden"
+    style="bottom: {bottomOffset}; padding-right: var(--safe-area-inset-right); padding-left: var(--safe-area-inset-left);"
 >
+    <div class="mx-auto max-w-md px-5">
     <a
         href="/view/cart"
-        class="cart-bar pointer-events-auto relative mx-auto flex h-[3.75rem] max-w-sm items-center gap-3 overflow-hidden rounded-circle bg-primary py-2 pl-3 pr-2.5 text-white transition-transform active:scale-[0.99]"
+        class="cart-bar pointer-events-auto relative flex h-16 items-center gap-3 overflow-hidden rounded-circle bg-primary py-2 pl-3 pr-2.5 text-white transition-transform active:scale-[0.99]"
         style="view-transition-name: floating-cart;"
         aria-label={`View cart, ${cart.totalItems} ${itemLabel}, ₹${cart.totalAmount}`}
     >
@@ -76,12 +78,13 @@
 
         <!-- Warm-white action pill keeps the cart CTA as the clear focal point. -->
         <span
-            class="relative z-10 flex h-10 shrink-0 items-center gap-1.5 rounded-circle bg-surface pl-4 pr-3 text-[13px] font-bold text-primary-ink shadow-[0_4px_12px_-4px_rgba(28,25,23,0.35)]"
+            class="relative z-10 flex h-11 shrink-0 items-center gap-1.5 rounded-circle bg-surface pl-4 pr-3 text-[13px] font-bold text-primary-ink shadow-[0_4px_12px_-4px_rgba(28,25,23,0.35)]"
         >
             View cart
             <ArrowRightIcon size={16} strokeWidth={2.6} />
         </span>
     </a>
+    </div>
 </div>
 
 <style>

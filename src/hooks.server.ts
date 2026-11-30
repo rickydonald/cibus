@@ -2,7 +2,7 @@ import type { Handle } from "@sveltejs/kit/hooks";
 import { authenticateEatRightRequest } from "#lib/server/eatright.ts";
 import { DEV_MODE } from "#lib/server/dev.ts";
 
-// DEV_MODE: always signed in as the same user /api/v1/me reports.
+// DEV_MODE: always signed in as one fixed dev user.
 const DEV_SESSION = {
     name: "Dev User",
     userid: "DEVUSER",

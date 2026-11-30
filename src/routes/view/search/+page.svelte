@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { cart } from "#lib/stores/cart.svelte";
+    import { cart } from "#lib/store/cart.svelte.ts";
     import { availableItemQuantity } from "#lib/cart-quantity.ts";
     import Fuse from "fuse.js";
     import { onMount } from "svelte";
@@ -24,6 +24,7 @@
     } from "#lib/utils/display-text.ts";
     import { readHistorySeed } from "#lib/client/fuzz-search.ts";
     import { game } from "#lib/client/offline-game.svelte.ts";
+    import SafeTopBar from "#lib/components/custom/SafeTopBar.svelte";
 
     type Outlet = {
         id: number;
@@ -250,11 +251,17 @@
     });
 </script>
 
+<SafeTopBar tone="canvas" />
+
 <div class="min-h-screen pt-[var(--safe-area-inset-top)] text-ink antialiased">
     <!-- Search Input -->
-    <div class="mx-auto max-w-lg px-5 pt-5 lg:max-w-4xl">
+    <div class="mx-auto max-w-lg px-safe pt-5 lg:max-w-4xl">
+        <h1 class="flex h-10 items-center justify-center text-[17px] font-semibold tracking-tight text-ink">
+            Eat Right <span class="ml-1 text-ink-faint/70">Search</span>
+        </h1>
+
         <label
-            class="flex h-13 items-center gap-2.5 rounded-circle border-[1.5px] border-line bg-surface pl-4.5 pr-2 shadow-card transition-all focus-within:border-primary focus-within:ring-4 focus-within:ring-primary-soft"
+            class="mt-5 flex h-13 items-center gap-2.5 rounded-circle border-[1.5px] border-line bg-surface pl-4.5 pr-2 shadow-card transition-all focus-within:border-primary focus-within:ring-4 focus-within:ring-primary-soft"
         >
             <SearchMdIcon class="h-[18px] w-[18px] shrink-0 text-ink-muted" />
             <span class="sr-only">Search dishes or counters</span>
@@ -287,7 +294,7 @@
 
     <!-- Results -->
     <div
-        class="mx-auto max-w-lg px-5 pt-4 lg:max-w-4xl"
+        class="mx-auto max-w-lg px-safe pt-4 lg:max-w-4xl"
         class:pb-cart-float={cart.totalItems > 0}
     >
         {#if itemHistoryCache}
@@ -462,7 +469,7 @@
                     <SearchMdIcon class="h-6 w-6" />
                 </div>
                 <h2
-                    class="mt-4 font-display text-2xl font-semibold tracking-[-0.01em] text-ink"
+                    class="mt-4 text-2xl font-semibold tracking-[-0.01em] text-ink"
                 >
                     No dishes match “{query.trim()}”
                 </h2>

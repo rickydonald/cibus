@@ -7,9 +7,6 @@ import { FoodcourtApiError } from "./foodcourt-api";
 
 const SESSION_COOKIE_NAME = "KairosX5EatRightSession";
 
-/**
- * Eat Right Session Type
- */
 export type EatRightSession = {
     access_token: string;
     success: boolean;
@@ -17,9 +14,6 @@ export type EatRightSession = {
     expires_in: number;
 };
 
-/**
- * Eat Right Identity Type
- */
 export type EatRightIdentity = {
     name: string;
     userid: string;
@@ -46,11 +40,6 @@ export type EatRightSessionResolution =
     | { ok: false; response: ReturnType<typeof json> };
 
 
-/**
- * Method to verify the given Eat Right Access Token
- * @param accessToken 
- * @returns 
- */
 export async function verifyEatRightAccessToken(
     accessToken: string,
 ): Promise<EatRightAuthSession | null> {
@@ -58,11 +47,6 @@ export async function verifyEatRightAccessToken(
     return identity ? { accessToken, ...identity } : null;
 }
 
-/**
- * Method to manage session cookie options
- * @param url 
- * @returns 
- */
 function sessionCookieOptions(url: URL) {
     return {
         path: "/",
@@ -72,12 +56,6 @@ function sessionCookieOptions(url: URL) {
     };
 }
 
-/**
- * Method to set the Eat Right Session Cookie
- * @param cookies 
- * @param session 
- * @param url 
- */
 export function setEatRightSessionCookie(
     cookies: Cookies,
     session: EatRightAuthSession,
@@ -90,11 +68,6 @@ export function setEatRightSessionCookie(
     });
 }
 
-/**
- * Method to clear/remove Eat Right Session Cookie
- * @param cookies 
- * @param url 
- */
 export function clearEatRightSessionCookie(cookies: Cookies, url: URL) {
     cookies.delete(SESSION_COOKIE_NAME, sessionCookieOptions(url));
 }
@@ -119,11 +92,6 @@ export function foodcourtAuthErrorResponse(
         : null;
 }
 
-/**
- * Method to authenticate Eat Right Request
- * @param event 
- * @returns 
- */
 export async function authenticateEatRightRequest(
     event: RequestEvent,
 ): Promise<EatRightAuthState> {
@@ -158,11 +126,6 @@ export async function authenticateEatRightRequest(
     }
 }
 
-/**
- * Method to Resolve Eat Right Session for local events
- * @param event 
- * @returns 
- */
 export function resolveEatRightSessionFromEvent(
     event: RequestEvent,
 ): EatRightSessionResolution {

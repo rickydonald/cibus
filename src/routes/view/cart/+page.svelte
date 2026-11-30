@@ -12,11 +12,10 @@
         MinusIcon,
         PlusIcon,
         Trash01Icon,
-        ChevronRightIcon,
         ArrowRightIcon,
     } from "@untitled-theme/icons-svelte";
     import Spinner from "#lib/components/custom/Spinner.svelte";
-    import { cart, type CartItem } from "#lib/stores/cart.svelte";
+    import { cart, type CartItem } from "#lib/store/cart.svelte.ts";
     import { availableItemQuantity } from "#lib/cart-quantity.ts";
     import { onMount } from "svelte";
     import type { Attachment } from "svelte/attachments";
@@ -42,7 +41,6 @@
     let isPlacingOrder = $state(false);
     let isWalletLoading = $state(true);
     let error = $state("");
-    let success = $state("");
     let walletBalance = $state<number | null>(null);
     let areAllStoresClosed = $state(false);
     let closedOutletIds = $state<Set<number>>(new Set());
@@ -80,7 +78,6 @@
     const grouped = $derived(cart.groupedByOutlet);
 
     // Distinct counters in the cart — drives the header subtitle.
-    const counterCount = $derived(Object.keys(grouped).length);
 
     function outletUnitCount(items: CartItem[]) {
         return items.reduce((sum, item) => sum + item.qty, 0);
@@ -178,7 +175,6 @@
         }
         isPlacingOrder = true;
         error = "";
-        success = "";
 
         try {
             const checkoutId = getOrCreatePendingOrderCheckout(
@@ -299,7 +295,7 @@
     <!-- Header Bar -->
     <div class="page-header">
         <div
-            class="safe-top-offset flex items-center gap-3 px-5 py-4 max-w-md mx-auto lg:max-w-lg"
+            class="safe-top-offset flex items-center justify-between gap-3 px-safe py-4 max-w-md mx-auto lg:max-w-lg"
         >
             <button
                 onclick={() => goto("/view/home")}
@@ -309,21 +305,11 @@
                 <ArrowLeftIcon class="h-5 w-5 text-ink-muted" />
             </button>
 
-            <div class="min-w-0 flex-1">
-                <h1 class="text-2xl font-bold tracking-tight text-ink">Cart</h1>
-                <p class="text-xs text-ink-muted font-medium mt-0.5">
-                    {#if cart.items.length === 0}
-                        Nothing added yet
-                    {:else}
-                        {cart.totalItems}
-                        {cart.totalItems === 1
-                            ? "item"
-                            : "items"}{#if counterCount > 1}
-                            · {counterCount} counters{/if}
-                    {/if}
-                </p>
-            </div>
+            <h1 class="text-[17px] font-semibold tracking-tight text-ink">
+                Eat Right <span class="text-ink-faint/70">Cart</span>
+            </h1>
 
+            <span class="w-10 shrink-0" aria-hidden="true"></span>
         </div>
     </div>
 
@@ -344,28 +330,32 @@
 
         {#if cart.items.length === 0}
             <div
-                class="flex min-h-[62vh] flex-col items-center justify-center text-center"
-                in:contentReveal={{ duration: 240 }}
+                class="flex min-h-[62vh] flex-col items-center justify-center px-2 text-center"
+                in:contentReveal={{ duration: 360 }}
             >
                 <div
-                    class="mb-5 grid h-20 w-20 place-items-center rounded-circle bg-surface border border-line shadow-card"
+                    class="grid h-20 w-20 -rotate-6 place-items-center rounded-circle bg-primary-soft text-primary-ink shadow-[0_0_0_4px_var(--color-surface),0_16px_32px_-14px_rgb(120_26_4/0.35)]"
+                    aria-hidden="true"
                 >
-                    <ShoppingCart01Icon class="h-9 w-9 text-ink-faint" />
+                    <ShoppingCart01Icon class="h-8 w-8" />
                 </div>
-                <h2 class="text-lg font-semibold tracking-tight text-ink">
-                    Your cart is empty
+                <h2
+                    class="mt-7 text-[2.75rem] font-light leading-[1.04] tracking-[-0.035em] text-ink"
+                >
+                    <span class="block">Your cart</span>
+                    <span class="block text-ink-faint/70">is empty</span>
                 </h2>
                 <p
-                    class="mt-1.5 max-w-xs text-sm text-ink-muted leading-relaxed"
+                    class="mt-3.5 max-w-xs text-sm font-medium leading-6 text-ink-muted"
                 >
                     Browse the available food counters to fill your tray.
                 </p>
                 <a
                     href="/view/home"
-                    class="btn-primary mt-6 rounded-circle px-6 py-3 text-sm shadow-md shadow-primary/20"
+                    class="btn-primary mt-7 h-14 w-full max-w-xs rounded-circle text-[15px] font-bold"
                 >
-                    Browse Counters
-                    <ChevronRightIcon class="h-4 w-4" />
+                    Browse counters
+                    <ArrowRightIcon class="h-[17px] w-[17px]" />
                 </a>
             </div>
         {:else}
