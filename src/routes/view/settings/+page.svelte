@@ -274,7 +274,7 @@
                 <div class="min-w-0">
                     <p class="text-sm font-medium text-white/78">Signed in as</p>
                     <p
-                        class="mt-1.5 font-light leading-[1.02] tracking-[-0.035em] [overflow-wrap:anywhere]"
+                        class="mt-1.5 font-light leading-[1.02] tracking-[-0.035em] wrap-anywhere"
                         style:font-size={heroNameSize}
                     >
                         <span class="block text-white">{firstName || "--"}</span>
@@ -284,7 +284,7 @@
                     </p>
                 </div>
                 <div
-                    class="relative mb-1 grid h-[104px] w-[104px] shrink-0 -rotate-6 place-items-center overflow-hidden rounded-circle bg-[#ececed] text-2xl font-bold text-primary-ink shadow-[0_0_0_4px_rgba(255,255,255,0.9),0_18px_40px_-12px_rgba(80,16,2,0.55)]"
+                    class="relative mb-1 grid h-26 w-26 shrink-0 -rotate-6 place-items-center overflow-hidden rounded-circle bg-[#ececed] text-2xl font-bold text-primary-ink shadow-[0_0_0_4px_rgba(255,255,255,0.9),0_18px_40px_-12px_rgba(80,16,2,0.55)]"
                     aria-hidden="true"
                 >
                     {initials}
@@ -322,7 +322,7 @@
             >
                 <div class="slide-tile">
                     <div
-                        class="relative grid h-[104px] place-items-center rounded-[20px] bg-primary-soft text-primary"
+                        class="relative grid h-26 place-items-center rounded-[20px] bg-primary-soft text-primary"
                     >
                         {#if passkeyCount}
                             <span
@@ -342,7 +342,7 @@
                     </div>
                     <button
                         type="button"
-                        class="btn-primary mt-auto h-[46px] w-full rounded-circle text-[15px] font-bold"
+                        class="btn-primary mt-auto h-11.5 w-full rounded-circle text-[15px] font-bold"
                         onclick={() => (passkeySheetOpen = true)}
                     >
                         {passkeyCount === 0 ? "Set up" : "Manage"}
@@ -351,13 +351,13 @@
 
                 <div class="slide-tile">
                     <div
-                        class="flex h-[104px] items-center justify-center gap-2 rounded-[20px] bg-canvas"
+                        class="flex h-26 items-center justify-center gap-2 rounded-[20px] bg-canvas"
                         aria-hidden="true"
                     >
                         {#each Array(4) as _}
                             <span class="h-3 w-3 rounded-circle bg-ink"></span>
                         {/each}
-                        <span class="h-[26px] w-0.5 rounded-sm bg-primary"></span>
+                        <span class="h-6.5 w-0.5 rounded-sm bg-primary"></span>
                     </div>
                     <div class="px-1.5 pb-4 pt-3.5">
                         <h3 class="text-[22px] font-medium tracking-[-0.02em]">Password</h3>
@@ -367,7 +367,7 @@
                     </div>
                     <button
                         type="button"
-                        class="mt-auto h-[46px] w-full rounded-circle bg-ink text-[15px] font-bold text-white transition-transform active:scale-[0.98]"
+                        class="mt-auto h-11.5 w-full rounded-circle bg-ink text-[15px] font-bold text-white transition-transform active:scale-[0.98]"
                         onclick={() => (changePasswordBottomSheetController = true)}
                     >
                         Change

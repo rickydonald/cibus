@@ -423,7 +423,7 @@
             </p>
         {/if}
 
-        <div class="mt-7 rounded-3xl border border-line bg-canvas p-[18px]">
+        <div class="mt-7 rounded-3xl border border-line bg-canvas p-4.5">
             <p class="text-xs font-semibold text-ink-faint">Your user ID</p>
             <div class="mt-1.5 flex items-center justify-between gap-3">
                 <span class="min-w-0 truncate font-mono text-2xl font-semibold tracking-[0.06em] text-ink"

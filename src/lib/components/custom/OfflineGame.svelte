@@ -296,7 +296,7 @@
 
 {#if open}
     <div
-        class="fixed inset-0 z-[60] flex flex-col bg-canvas select-none"
+        class="fixed inset-0 z-60 flex flex-col bg-canvas select-none"
         role="dialog"
         aria-modal="true"
         aria-label="Cibus Catch game"

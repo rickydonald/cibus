@@ -316,7 +316,7 @@
                                     {@const visual = orderVisual(order)}
                                     {#if i > 0}
                                         <div
-                                            class="ml-[4.25rem] border-t border-line/60"
+                                            class="ml-17 border-t border-line/60"
                                         ></div>
                                     {/if}
                                     <button
@@ -327,7 +327,7 @@
                                             class={`grid h-10 w-10 shrink-0 place-items-center rounded-circle ${visual.chip}`}
                                         >
                                             <visual.icon
-                                                class="h-[18px] w-[18px]"
+                                                class="h-4.5 w-4.5"
                                             />
                                         </span>
 

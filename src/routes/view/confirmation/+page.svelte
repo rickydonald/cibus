@@ -562,11 +562,11 @@
 
 <!-- Tear line with notches punched out of both edges. -->
 {#snippet perforation()}
-    <div class="relative flex h-[22px]" aria-hidden="true">
+    <div class="relative flex h-5.5" aria-hidden="true">
         <span class="perf-cut-left -mr-px flex-1 bg-surface"></span>
         <span class="perf-cut-right flex-1 bg-surface"></span>
         <span
-            class="absolute inset-x-[18px] top-2.5 border-t-2 border-dashed border-line-strong"
+            class="absolute inset-x-4.5 top-2.5 border-t-2 border-dashed border-line-strong"
         ></span>
     </div>
 {/snippet}
@@ -638,7 +638,7 @@
         aria-label={`${name}, ${ORDER_STATE_LABEL[state]}`}
         tabindex={measuring ? -1 : undefined}
         data-chip={measuring ? undefined : index}
-        class={`order-chip flex h-11 shrink-0 items-center rounded-circle border p-[5px] text-left active:scale-95 ${selected ? "border-ink bg-ink text-white" : "border-line bg-surface text-ink"}`}
+        class={`order-chip flex h-11 shrink-0 items-center rounded-circle border p-1.25 text-left active:scale-95 ${selected ? "border-ink bg-ink text-white" : "border-line bg-surface text-ink"}`}
         onclick={measuring ? undefined : () => goToReceipt(index)}
     >
         <span
@@ -648,7 +648,7 @@
                 {@render counterMark(outletShopNo(order), name, selected)}
             </span>
             <span
-                class={`absolute -bottom-0.5 -right-0.5 grid h-3.5 w-3.5 place-items-center rounded-circle ring-2 transition-[box-shadow] duration-300 ${selected ? "ring-ink" : "ring-surface"} ${state === "delivered" ? "bg-ink text-white" : state === "cancelled" ? "bg-danger text-white" : "bg-warning-soft"}`}
+                class={`absolute -bottom-0.5 -right-0.5 grid h-3.5 w-3.5 place-items-center rounded-circle ring-2 transition-shadow duration-300 ${selected ? "ring-ink" : "ring-surface"} ${state === "delivered" ? "bg-ink text-white" : state === "cancelled" ? "bg-danger text-white" : "bg-warning-soft"}`}
                 aria-hidden="true"
             >
                 {#if state === "delivered"}
@@ -696,7 +696,7 @@
     />
 {/if}
 
-<div class="min-h-screen pt-[var(--safe-area-inset-top)] text-ink antialiased">
+<div class="min-h-screen pt-(--safe-area-inset-top) text-ink antialiased">
     <div class="px-4 pb-nav pt-4 max-w-md mx-auto">
         {#if isCelebrating}
             <!-- Held back so the receipt starts its drop as the veil lifts,
@@ -860,17 +860,17 @@
                             {@render tornEdge(true)}
                             <!-- Receipt header -->
                             <header
-                                class="bg-surface px-[22px] pb-[18px] pt-5 text-center"
+                                class="bg-surface px-5.5 pb-4.5 pt-5 text-center"
                             >
                                 {#if shopNo}
                                     <span
-                                        class="mb-2.5 inline-grid h-[46px] w-[46px] place-items-center rounded-circle border-[1.5px] border-dashed border-line-strong"
+                                        class="mb-2.5 inline-grid h-11.5 w-11.5 place-items-center rounded-circle border-[1.5px] border-dashed border-line-strong"
                                     >
                                         <img
                                             src={helpers.mapStoreIcon(String(shopNo))}
                                             onerror={helpers.useFallbackStoreIcon}
                                             alt=""
-                                            class="h-[26px] w-[26px]"
+                                            class="h-6.5 w-6.5"
                                         />
                                     </span>
                                 {/if}
@@ -885,7 +885,7 @@
                                     {name}
                                 </h2>
                                 <p
-                                    class="mt-[3px] font-geist-mono text-[11px] font-medium text-ink-muted"
+                                    class="mt-0.75 font-geist-mono text-[11px] font-medium text-ink-muted"
                                 >
                                     {shopNo ? `Counter ${shopNo} · ` : ""}{formatOrderDate(
                                         order.created_on,
@@ -906,7 +906,7 @@
                             {@render perforation()}
 
                             <!-- Pickup code stub -->
-                            <div class="bg-surface px-[22px] pb-5 pt-1.5 text-center">
+                            <div class="bg-surface px-5.5 pb-5 pt-1.5 text-center">
                                 <p
                                     class="mb-3 text-[10px] font-bold uppercase tracking-[0.22em] text-ink-muted"
                                 >
@@ -950,18 +950,18 @@
                                         in:scale={{ duration: 180, start: 0.97 }}
                                     >
                                         <div
-                                            class="flex justify-center gap-[7px]"
+                                            class="flex justify-center gap-1.75"
                                             aria-label="Pickup code hidden"
                                         >
                                             {#each Array(3) as _}
                                                 <span
-                                                    class="code-veil h-[72px] w-[38px] rounded-[10px] border border-dashed border-line-strong"
+                                                    class="code-veil h-18 w-9.5 rounded-[10px] border border-dashed border-line-strong"
                                                 ></span>
                                             {/each}
                                         </div>
                                         <button
                                             type="button"
-                                            class="mt-4 inline-flex h-[46px] items-center gap-2 rounded-circle bg-ink px-[22px] text-sm font-bold text-white transition-transform active:scale-95"
+                                            class="mt-4 inline-flex h-11.5 items-center gap-2 rounded-circle bg-ink px-5.5 text-sm font-bold text-white transition-transform active:scale-95"
                                             onclick={restartPreview}
                                         >
                                             <EyeIcon size={16} />
@@ -978,7 +978,7 @@
                                     <!-- Live proof for the counter staff: a
                                          screenshot freezes the clock. -->
                                     <div
-                                        class="mt-3.5 rounded-[14px] bg-canvas px-3 pb-3 pt-[11px] text-left"
+                                        class="mt-3.5 rounded-[14px] bg-canvas px-3 pb-3 pt-2.75 text-left"
                                     >
                                         <div
                                             class="flex items-center justify-between gap-2.5"
@@ -1013,7 +1013,7 @@
                                             </span>
                                         </div>
                                         <div
-                                            class="mt-[9px] h-[3px] overflow-hidden rounded-circle bg-line"
+                                            class="mt-2.25 h-0.75 overflow-hidden rounded-circle bg-line"
                                             role="progressbar"
                                             aria-label="Live preview time remaining"
                                             aria-valuemin="0"
@@ -1034,7 +1034,7 @@
                             {@render perforation()}
 
                             <!-- Items, total, reference -->
-                            <div class="bg-surface px-[22px] pb-5 pt-1">
+                            <div class="bg-surface px-5.5 pb-5 pt-1">
                                 <div
                                     class="flex justify-between text-[10px] font-bold uppercase tracking-[0.16em] text-ink-faint"
                                 >
@@ -1043,7 +1043,7 @@
                                 </div>
                                 <div class="mt-0.5">
                                     {#each order.items as item}
-                                        <div class="py-[7px]">
+                                        <div class="py-1.75">
                                             <div class="flex items-baseline gap-2">
                                                 <span
                                                     class="shrink-0 font-geist-mono text-xs text-ink-muted tabular-nums"
@@ -1056,7 +1056,7 @@
                                                     )}</span
                                                 >
                                                 <span
-                                                    class="min-w-3 flex-1 -translate-y-[3px] border-b-[1.5px] border-dotted border-line-strong"
+                                                    class="min-w-3 flex-1 -translate-y-0.75 border-b-[1.5px] border-dotted border-line-strong"
                                                 ></span>
                                                 <span
                                                     class="shrink-0 font-geist-mono text-sm font-semibold text-ink tabular-nums"
@@ -1064,7 +1064,7 @@
                                                 >
                                             </div>
                                             <p
-                                                class="mt-px pl-[26px] font-geist-mono text-[11px] font-medium text-ink-faint tabular-nums"
+                                                class="mt-px pl-6.5 font-geist-mono text-[11px] font-medium text-ink-faint tabular-nums"
                                             >
                                                 @ ₹{Number(item.price).toFixed(2)}
                                             </p>
@@ -1094,12 +1094,12 @@
                                 <!-- A cancelled order keeps its reference but
                                      drops the barcode: nothing left to scan. -->
                                 <div
-                                    class="mt-[18px] border-t-[1.5px] border-dashed border-line-strong pt-[18px] text-center"
+                                    class="mt-4.5 border-t-[1.5px] border-dashed border-line-strong pt-4.5 text-center"
                                 >
                                     {#if !cancelled}
                                         <svg
                                             use:orderBarcode={order.order_no}
-                                            class="mx-auto h-[38px] w-4/5 text-ink"
+                                            class="mx-auto h-9.5 w-4/5 text-ink"
                                             role="img"
                                             aria-label={`Barcode for order ${order.order_no}`}
                                         ></svg>
@@ -1130,7 +1130,7 @@
                     >
                         {#each orders as order, index (order.order_no)}
                             <span
-                                class={`h-1.5 rounded-circle transition-all duration-300 ${index === activeIndex ? "w-[18px] bg-ink" : "w-1.5 bg-line-strong"}`}
+                                class={`h-1.5 rounded-circle transition-all duration-300 ${index === activeIndex ? "w-4.5 bg-ink" : "w-1.5 bg-line-strong"}`}
                             ></span>
                         {/each}
                     </div>

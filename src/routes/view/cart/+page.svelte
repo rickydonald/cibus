@@ -355,7 +355,7 @@
                     class="btn-primary mt-7 h-14 w-full max-w-xs rounded-circle text-[15px] font-bold"
                 >
                     Browse counters
-                    <ArrowRightIcon class="h-[17px] w-[17px]" />
+                    <ArrowRightIcon class="h-4.25 w-4.25" />
                 </a>
             </div>
         {:else}
@@ -660,7 +660,7 @@
                                 ₹{money(cart.totalAmount)}
                             </span>
                             <ArrowRightIcon
-                                class="h-[18px] w-[18px]"
+                                class="h-4.5 w-4.5"
                                 stroke-width="2.5"
                             />
                         </span>
@@ -672,7 +672,7 @@
 
     {#if isPlacingOrder}
         <div
-            class="fixed inset-0 z-70 flex min-h-[100vh] min-h-dvh items-center justify-center bg-canvas px-6 text-center"
+            class="fixed inset-0 z-70 flex min-h-screen supports-[min-height:100dvh]:min-h-dvh items-center justify-center bg-canvas px-6 text-center"
             role="status"
             aria-live="assertive"
             aria-label="Order is being placed"

@@ -306,7 +306,7 @@
 
 <svelte:window onscroll={handleWindowScroll} />
 
-<div class="min-h-[100vh] min-h-dvh text-ink antialiased">
+<div class="min-h-screen supports-[min-height:100dvh]:min-h-dvh text-ink antialiased">
     <div
         bind:this={stickyHeader}
         class="sticky-header sticky top-0 z-40"
@@ -332,7 +332,7 @@
                         class:open={isSearchOpen}
                     >
                         <SearchMdIcon
-                            class="ml-[11px] h-[19px] w-[19px] shrink-0 text-ink"
+                            class="ml-2.75 h-4.75 w-4.75 shrink-0 text-ink"
                         />
                         <input
                             bind:this={searchInput}
@@ -488,7 +488,7 @@
                                         ></div>
                                     </div>
                                     <div
-                                        class="h-10 w-[104px] shrink-0 animate-pulse rounded-circle bg-canvas"
+                                        class="h-10 w-26 shrink-0 animate-pulse rounded-circle bg-canvas"
                                     ></div>
                                 </div>
                             {/each}
@@ -696,7 +696,7 @@
                                         <button
                                             type="button"
                                             onclick={() => addItem(item)}
-                                            class="flex h-10 w-[104px] shrink-0 items-center justify-center gap-1.5 rounded-circle border border-line-strong bg-surface text-sm font-bold text-primary-ink transition-[background-color,transform] hover:bg-primary-soft active:scale-95"
+                                            class="flex h-10 w-26 shrink-0 items-center justify-center gap-1.5 rounded-circle border border-line-strong bg-surface text-sm font-bold text-primary-ink transition-[background-color,transform] hover:bg-primary-soft active:scale-95"
                                             aria-label={`Add ${item.displayName} to cart`}
                                         >
                                             <PlusIcon

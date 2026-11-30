@@ -11,9 +11,9 @@
     only the form below changes (AuthShell fades it in). The column is pinned to
     the top so the logo sits at the same height on every page.
 -->
-<main class="flex min-h-[100vh] min-h-dvh flex-col bg-surface">
+<main class="flex min-h-screen supports-[min-height:100dvh]:min-h-dvh flex-col bg-surface">
     <div
-        class="mx-auto flex w-full max-w-[26.5rem] flex-1 flex-col px-6 pb-[max(1.75rem,var(--safe-area-inset-bottom))] pt-[calc(var(--safe-area-inset-top)+2.25rem)] sm:px-8 sm:pb-16 sm:pt-20"
+        class="mx-auto flex w-full max-w-106 flex-1 flex-col px-6 pb-[max(1.75rem,var(--safe-area-inset-bottom))] pt-[calc(var(--safe-area-inset-top)+2.25rem)] sm:px-8 sm:pb-16 sm:pt-20"
     >
         <div class="auth-rise flex items-center justify-center gap-3">
             <img

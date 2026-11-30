@@ -253,7 +253,7 @@
 
 <SafeTopBar tone="canvas" />
 
-<div class="min-h-screen pt-[var(--safe-area-inset-top)] text-ink antialiased">
+<div class="min-h-screen pt-(--safe-area-inset-top) text-ink antialiased">
     <!-- Search Input -->
     <div class="mx-auto max-w-lg px-safe pt-5 lg:max-w-4xl">
         <h1 class="flex h-10 items-center justify-center text-[17px] font-semibold tracking-tight text-ink">
@@ -263,7 +263,7 @@
         <label
             class="mt-5 flex h-13 items-center gap-2.5 rounded-circle border-[1.5px] border-line bg-surface pl-4.5 pr-2 shadow-card transition-all focus-within:border-primary focus-within:ring-4 focus-within:ring-primary-soft"
         >
-            <SearchMdIcon class="h-[18px] w-[18px] shrink-0 text-ink-muted" />
+            <SearchMdIcon class="h-4.5 w-4.5 shrink-0 text-ink-muted" />
             <span class="sr-only">Search dishes or counters</span>
 
             <input
@@ -333,7 +333,7 @@
                                     )}
                                     onerror={helpers.useFallbackStoreIcon}
                                     alt=""
-                                    class="h-[22px] w-[22px] object-contain"
+                                    class="h-5.5 w-5.5 object-contain"
                                 />
                             </div>
                             <div class="min-w-0">
@@ -434,7 +434,7 @@
                                     <button
                                         type="button"
                                         onclick={() => addItem(item)}
-                                        class="flex h-10 w-[104px] shrink-0 items-center justify-center gap-1.5 rounded-circle border border-line-strong bg-surface text-sm font-bold text-primary-ink transition-[background-color,color,transform] hover:bg-primary-soft active:scale-95"
+                                        class="flex h-10 w-26 shrink-0 items-center justify-center gap-1.5 rounded-circle border border-line-strong bg-surface text-sm font-bold text-primary-ink transition-[background-color,color,transform] hover:bg-primary-soft active:scale-95"
                                         aria-label={`Add ${item.displayName} to cart`}
                                     >
                                         <PlusIcon
@@ -524,7 +524,7 @@
                                     )}
                                     onerror={helpers.useFallbackStoreIcon}
                                     alt=""
-                                    class="h-[22px] w-[22px] object-contain"
+                                    class="h-5.5 w-5.5 object-contain"
                                 />
                             </div>
                             <span
@@ -533,7 +533,7 @@
                                 {normalizeStoreName(outlet.name)}
                             </span>
                             <ChevronRightIcon
-                                class="h-[18px] w-[18px] shrink-0 text-ink-faint"
+                                class="h-4.5 w-4.5 shrink-0 text-ink-faint"
                             />
                         </a>
                     {/each}

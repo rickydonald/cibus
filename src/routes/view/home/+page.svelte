@@ -356,7 +356,7 @@
                             {#if showFeedbackPrompt}
                             <div
                                 class="relative origin-bottom transition-[margin,transform,opacity] duration-300 ease-out {promptsStacked
-                                    ? '-mt-[44px] scale-[0.94] opacity-60'
+                                    ? '-mt-11 scale-[0.94] opacity-60'
                                     : ''}"
                                 inert={promptsStacked}
                                 out:slide={{ duration: 220 }}
@@ -439,7 +439,7 @@
                                     disabled={outlet.isClosed ||
                                         navigatingOutletId !== null}
                                     aria-busy={isNavigating}
-                                    class="group flex min-h-[68px] w-full items-center gap-3 py-3 pl-4 pr-3.5 text-left transition-colors hover:bg-canvas active:bg-canvas disabled:cursor-not-allowed disabled:hover:bg-transparent"
+                                    class="group flex min-h-17 w-full items-center gap-3 py-3 pl-4 pr-3.5 text-left transition-colors hover:bg-canvas active:bg-canvas disabled:cursor-not-allowed disabled:hover:bg-transparent"
                                     class:border-t={index > 0}
                                     class:border-line={index > 0}
                                     class:opacity-60={navigatingOutletId !==
@@ -490,7 +490,7 @@
                                         />
                                     {:else if !outlet.isClosed}
                                         <ChevronRightIcon
-                                            class="h-[18px] w-[18px] shrink-0 text-ink-faint transition-transform group-hover:translate-x-0.5"
+                                            class="h-4.5 w-4.5 shrink-0 text-ink-faint transition-transform group-hover:translate-x-0.5"
                                         />
                                     {/if}
                                 </button>
@@ -498,7 +498,7 @@
                         {:else}
                             {#each Array(4) as _, index}
                                 <div
-                                    class="flex min-h-[68px] items-center gap-3 py-3 pl-4 pr-3.5"
+                                    class="flex min-h-17 items-center gap-3 py-3 pl-4 pr-3.5"
                                     class:border-t={index > 0}
                                     class:border-line={index > 0}
                                 >
