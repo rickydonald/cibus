@@ -61,10 +61,14 @@
     let holdTimer: ReturnType<typeof setTimeout> | undefined;
     let buildInfoOpen = $state(false);
 
-    function openBuildPanel() {
-        clearTimeout(holdTimer);
+    let openOnRelease = false;
+
+    // Arm now, open after the finger lifts: opening under the finger lets the
+    // lift's click land on the sheet's backdrop and close it straight away.
+    function armBuildPanel() {
         buildTaps = 0;
-        buildInfoOpen = true;
+        openOnRelease = true;
+        navigator.vibrate?.(20);
     }
 
     // Either gesture opens it: 7 quick taps, or one continuous 7s hold.
@@ -72,16 +76,19 @@
         const now = Date.now();
         buildTaps = now - lastTapAt > 600 ? 1 : buildTaps + 1;
         lastTapAt = now;
+        clearTimeout(holdTimer);
         if (buildTaps >= BUILD_PANEL_TAPS) {
-            openBuildPanel();
+            armBuildPanel();
             return;
         }
-        clearTimeout(holdTimer);
-        holdTimer = setTimeout(openBuildPanel, BUILD_PANEL_HOLD_MS);
+        holdTimer = setTimeout(armBuildPanel, BUILD_PANEL_HOLD_MS);
     }
 
     function onBuildPressEnd() {
         clearTimeout(holdTimer);
+        if (!openOnRelease) return;
+        openOnRelease = false;
+        setTimeout(() => (buildInfoOpen = true), 250);
     }
 
     // null until known; the passkey tile only claims "On" once the list has loaded.
