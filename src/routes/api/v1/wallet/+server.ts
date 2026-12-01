@@ -18,10 +18,10 @@ import {
 const PAYMENT_INIT_TIMEOUT_MS = 15_000;
 
 const DEV_TRANSACTIONS = [
-  { date: "2026-06-23 09:00 AM", amount: 100, balance: 350, sort_time: 1719113400, type: "TOPUP", remarks: "Cash Topup" },
-  { date: "2026-06-22 10:30 AM", amount: 200, balance: 250, sort_time: 1719045000, type: "CREDIT", remarks: "Online Recharge" },
-  { date: "2026-06-21 02:15 PM", amount: 120, balance: 50, sort_time: 1718958000, type: "DEBIT", remarks: "Chicken Momo - Steamed" },
-  { date: "2026-06-20 12:00 PM", amount: 50, balance: 170, sort_time: 1718870400, type: "CREDIT", remarks: "Online Recharge" },
+  { date: "23-06-2026 09:00 AM", amount: 100, balance: 350, sort_time: 1719113400, type: "TOPUP", remarks: "Cash Topup" },
+  { date: "22-06-2026 10:30 AM", amount: 200, balance: 250, sort_time: 1719045000, type: "CREDIT", remarks: "Online Recharge" },
+  { date: "21-06-2026 02:15 PM", amount: 120, balance: 50, sort_time: 1718958000, type: "DEBIT", remarks: "Chicken Momo - Steamed" },
+  { date: "20-06-2026 12:00 PM", amount: 50, balance: 170, sort_time: 1718870400, type: "CREDIT", remarks: "Online Recharge" },
 ];
 
 export async function GET(event) {

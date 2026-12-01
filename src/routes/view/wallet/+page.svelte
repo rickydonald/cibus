@@ -2,6 +2,8 @@
     import {
         ArrowDownLeftIcon,
         ArrowUpRightIcon,
+        CalendarDaysIcon,
+        ListIcon,
         MinusIcon,
         RotateCcwIcon,
     } from "@lucide/svelte";
@@ -59,6 +61,17 @@
     let pendingPayment = $state<PendingPayment | null>(null);
     let error = $state("");
     let message = $state("");
+    let groupByDay = $state(true);
+    const GROUP_BY_DAY_KEY = "kairos:eatright:wallet-group-by-day";
+
+    function setGroupByDay(next: boolean) {
+        groupByDay = next;
+        try {
+            localStorage.setItem(GROUP_BY_DAY_KEY, next ? "1" : "0");
+        } catch {
+            // Storage blocked: the choice lasts for this visit only.
+        }
+    }
 
     function splitPrice(value: number | string | null) {
         const num = Number(value);
@@ -207,8 +220,8 @@
         }
     }
 
-    // Dates arrive as "2026-06-20 12:00 PM": group by the day part, show the time part.
-    const DAY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})\s*(.*)$/;
+    // Backend sends "20-06-2026 12:00 PM" (DD-MM-YYYY, IST): group by the day part, show the time part.
+    const DAY_PATTERN = /^(\d{2})-(\d{2})-(\d{4})\s*(.*)$/;
 
     function dayLabel(date: Date): string {
         const today = new Date();
@@ -229,11 +242,12 @@
     }
 
     const transactionGroups = $derived.by(() => {
+        if (!groupByDay) return [{ label: "", items: transactions }];
         const groups: { label: string; items: WalletTransaction[] }[] = [];
         for (const tx of transactions) {
             const match = DAY_PATTERN.exec(tx.date ?? "");
             const label = match
-                ? dayLabel(new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3])))
+                ? dayLabel(new Date(Number(match[3]), Number(match[2]) - 1, Number(match[1])))
                 : "Earlier";
             const last = groups[groups.length - 1];
             if (last?.label === label) last.items.push(tx);
@@ -367,6 +381,11 @@
     }
 
     onMount(async () => {
+        try {
+            groupByDay = localStorage.getItem(GROUP_BY_DAY_KEY) !== "0";
+        } catch {
+            // Storage blocked: keep the default grouped view.
+        }
         profile = getCachedEatRightProfile();
         const params = new URLSearchParams(window.location.search);
         const payment = params.get("payment");
@@ -627,7 +646,31 @@
 
         <!-- Recent activity -->
         <section class="mt-6">
-            <h2 class="section-label pl-4">Wallet Transactions</h2>
+            <div class="flex items-center justify-between pr-2">
+                <h2 class="section-label pl-4">Wallet Transactions</h2>
+                <div
+                    class="flex items-center gap-0.5 rounded-circle border border-line bg-canvas p-0.5"
+                    role="radiogroup"
+                    aria-label="Transaction layout"
+                >
+                    {#each [{ grouped: true, label: "Group by day", icon: CalendarDaysIcon }, { grouped: false, label: "Continuous list", icon: ListIcon }] as option}
+                        <button
+                            type="button"
+                            role="radio"
+                            aria-checked={groupByDay === option.grouped}
+                            aria-label={option.label}
+                            title={option.label}
+                            class="grid h-7 w-7 place-items-center rounded-circle transition-all active:scale-90 {groupByDay ===
+                            option.grouped
+                                ? 'bg-surface text-ink shadow-sm'
+                                : 'text-ink-faint hover:text-ink-muted'}"
+                            onclick={() => setGroupByDay(option.grouped)}
+                        >
+                            <option.icon size={14} strokeWidth={2.25} />
+                        </button>
+                    {/each}
+                </div>
+            </div>
 
             {#if isLoading}
                 <div class="card mt-2 overflow-hidden">
@@ -660,9 +703,11 @@
                 </div>
             {:else}
                 {#each transactionGroups as group}
-                    <h3 class="mt-3 pl-4 text-xs font-semibold text-ink-muted">
-                        {group.label}
-                    </h3>
+                    {#if group.label}
+                        <h3 class="mt-3 pl-4 text-xs font-semibold text-ink-muted">
+                            {group.label}
+                        </h3>
+                    {/if}
                     <div class="card mt-1.5 overflow-hidden">
                         {#each group.items as tx, i (transactionKey(tx))}
                             {@const parsedAmount = splitPrice(tx.amount)}
@@ -687,7 +732,7 @@
                                     <p
                                         class="mt-0.5 text-[11px] font-medium text-ink-faint"
                                     >
-                                        {transactionTime(tx)}
+                                        {groupByDay ? transactionTime(tx) : tx.date}
                                     </p>
                                 </div>
 
