@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { UserKeyIcon } from "@lucide/svelte";
     import { goto } from "$app/navigation";
     import { page } from "$app/state";
     import * as env from "$app/env/public";
@@ -24,7 +25,6 @@
         CircleCheckIcon,
         EyeIcon,
         EyeOffIcon,
-        KeyRoundIcon,
     } from "@lucide/svelte";
 
     let showPassword = $state(false);
@@ -283,7 +283,7 @@
                     <Spinner size={17} />
                     <span>Waiting for your passkey…</span>
                 {:else}
-                    <KeyRoundIcon size={19} strokeWidth={2} class="text-primary" />
+                    <UserKeyIcon size={19} strokeWidth={2} class="text-primary" />
                     <span>Sign in with a passkey</span>
                 {/if}
             </button>

@@ -21,7 +21,8 @@
 
     import FloatingCartBar from "#lib/components/custom/FloatingCartBar.svelte";
     import Spinner from "#lib/components/custom/Spinner.svelte";
-    import { KeyRound, MessageSquareText, Plus, Settings } from "@lucide/svelte";
+    import { MessageSquareText, Plus, Settings } from "@lucide/svelte";
+    import { UserKeyIcon } from "@lucide/svelte";
     import { slide } from "svelte/transition";
     import helpers from "#lib/helpers.ts";
     import {
@@ -331,7 +332,7 @@
                                         <span
                                             class="grid h-8 w-8 shrink-0 place-items-center rounded-circle bg-primary-soft text-primary-ink"
                                         >
-                                            <KeyRound size={16} />
+                                            <UserKeyIcon size={16} />
                                         </span>
                                         <span
                                             class="min-w-0 truncate font-medium text-ink-muted"

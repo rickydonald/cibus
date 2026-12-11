@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { UserKeyIcon } from "@lucide/svelte";
     import { onMount, tick } from "svelte";
     import { Sheet } from "@ricky-donald/hades";
     import { flip } from "svelte/animate";
@@ -9,7 +10,6 @@
         ArrowLeftIcon,
         CheckIcon,
         FingerprintPatternIcon,
-        KeyRoundIcon,
         PlusIcon,
         RefreshCwIcon,
         ScanFaceIcon,
@@ -466,7 +466,7 @@
                             class="status-card relative flex items-center gap-3.5 overflow-hidden rounded-3xl p-4"
                             class:is-on={hasPasskey}
                         >
-                            <FingerprintPatternIcon
+                            <UserKeyIcon
                                 size={112}
                                 strokeWidth={1.2}
                                 class="pointer-events-none absolute -right-5 -bottom-7 text-primary/[0.07]"
@@ -475,7 +475,7 @@
                             <span
                                 class="relative grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-surface text-primary-ink shadow-[0_2px_8px_rgba(194,44,10,0.12)]"
                             >
-                                <FingerprintPatternIcon size={24} strokeWidth={1.8} />
+                                <UserKeyIcon size={24} strokeWidth={1.8} />
                                 {#if hasPasskey}
                                     <span
                                         class="absolute -bottom-1 -right-1 grid h-5 w-5 place-items-center rounded-circle bg-success text-white ring-[3px] ring-surface"
@@ -697,7 +697,7 @@
                                                         {#if confirming}
                                                             <Trash2Icon size={17} />
                                                         {:else}
-                                                            <KeyRoundIcon size={18} />
+                                                            <UserKeyIcon size={18} />
                                                         {/if}
                                                     </span>
                                                     <!--
@@ -895,7 +895,7 @@
                                 in:fade={{ duration: 200, delay: 80 }}
                             >
                                 <span class="pulse grid h-12 w-12 shrink-0 place-items-center">
-                                    <FingerprintPatternIcon
+                                    <UserKeyIcon
                                         size={24}
                                         strokeWidth={1.8}
                                         class="text-primary-ink"

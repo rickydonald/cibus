@@ -29,7 +29,7 @@ export type OrderStatusFields = {
 // The one wording for each state; every screen showing order status reads it.
 export const ORDER_STATE_LABEL: Record<OrderState, string> = {
     cancelled: "Cancelled",
-    delivered: "Collected",
+    delivered: "Delivered",
     "payment-pending": "Payment pending",
     preparing: "Preparing",
 };

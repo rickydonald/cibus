@@ -3,11 +3,12 @@
     import { ArrowLeftIcon } from "@untitled-theme/icons-svelte";
     import {
         CheckIcon,
+        ChevronRightIcon,
         DownloadIcon,
         EyeIcon,
         EyeOffIcon,
-        FingerprintPatternIcon,
         InfoIcon,
+        KeyRoundIcon,
         LogOutIcon,
         MessageSquareTextIcon,
     } from "@lucide/svelte";
@@ -40,6 +41,8 @@
     } from "#lib/password-reset.ts";
     import { Sheet } from "@ricky-donald/hades";
     import SafeTopBar from "#lib/components/custom/SafeTopBar.svelte";
+    import Spinner from "#lib/components/custom/Spinner.svelte";
+    import { UserKeyIcon } from "@lucide/svelte";
     import { isNormalUser } from "#lib/client/fuzz-search.ts";
 
     let profile = $state<CachedEatRightProfile | null>(null);
@@ -112,29 +115,13 @@
 
     const initials = $derived(personInitials(profile?.name) || "?");
 
-    // Hero name: title + first name bright ("Dr. Priya"), the rest faded, sized down for long words.
-    const nameWords = $derived(
+    const displayName = $derived(
         normalizePersonName(profile?.name, {
             casing: "title",
             part: "full",
             includeHonorifics: true,
-        })
-            .split(/\s+/)
-            .filter(Boolean),
+        }),
     );
-    const honorificCount = $derived(
-        nameWords.length -
-            normalizePersonName(profile?.name, { casing: "title", part: "full" })
-                .split(/\s+/)
-                .filter(Boolean).length,
-    );
-    const firstName = $derived(nameWords.slice(0, honorificCount + 1).join(" "));
-    const restName = $derived(nameWords.slice(honorificCount + 1).join(" "));
-    // ~215px sits beside the avatar on a 375px phone; a light glyph is about 0.56em wide.
-    const heroNameSize = $derived.by(() => {
-        const longest = Math.max(1, ...nameWords.map((word) => word.length));
-        return `${Math.min(58, Math.max(26, Math.floor(215 / (longest * 0.56))))}px`;
-    });
     const avatar = $derived(avatarUrl(profile?.userid));
 
     function validatePasswordForm(): string | null {
@@ -250,144 +237,105 @@
     );
 </script>
 
-<SafeTopBar />
+<SafeTopBar tone="canvas" />
 
-<div class="min-h-screen text-ink antialiased">
-    <!-- Red top that melts into the page; it holds the back button, who you are and the first heading. -->
-    <div class="page-hero relative overflow-hidden">
-        <div
-            class="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_70%_at_0%_0%,rgba(255,255,255,0.16),transparent_60%),radial-gradient(80%_45%_at_100%_25%,rgba(120,26,4,0.28),transparent_70%)]"
-            aria-hidden="true"
-        ></div>
-
-        <div
-            class="relative mx-auto max-w-md px-safe pt-[calc(var(--safe-area-inset-top)+1rem)] lg:max-w-lg"
-        >
-            <div class="flex items-center justify-between">
-                <button
-                    onclick={() => goto("/view/home")}
-                    class="grid h-10 w-10 place-items-center rounded-circle bg-white/16 text-white ring-1 ring-inset ring-white/22 transition-transform active:scale-95"
-                    aria-label="Go back"
-                >
-                    <ArrowLeftIcon class="h-4 w-4" />
-                </button>
-                <h1 class="text-[17px] font-semibold text-white">
-                    Eat Right <span class="text-white/62">Settings</span>
-                </h1>
-                <span class="w-10" aria-hidden="true"></span>
-            </div>
-
-            <section class="mt-8 flex items-end justify-between gap-3">
-                <div class="min-w-0">
-                    <p class="text-sm font-medium text-white/78">Signed in as</p>
-                    <p
-                        class="mt-1.5 font-light leading-[1.02] tracking-[-0.035em] wrap-anywhere"
-                        style:font-size={heroNameSize}
-                    >
-                        <span class="block text-white">{firstName || "--"}</span>
-                        {#if restName}
-                            <span class="block text-white/55">{restName}</span>
-                        {/if}
-                    </p>
-                </div>
-                <div
-                    class="relative mb-1 grid h-26 w-26 shrink-0 -rotate-6 place-items-center overflow-hidden rounded-circle bg-[#ececed] text-2xl font-bold text-primary-ink shadow-[0_0_0_4px_rgba(255,255,255,0.9),0_18px_40px_-12px_rgba(80,16,2,0.55)]"
-                    aria-hidden="true"
-                >
-                    {initials}
-                    {#if avatar}
-                        <!-- Initials stay underneath if the image can't load. -->
-                        <img
-                            src={avatar}
-                            alt=""
-                            class="absolute inset-0 h-full w-full"
-                            onerror={(event) => event.currentTarget.remove()}
-                        />
-                    {/if}
-                </div>
-            </section>
-
-            <p class="mt-4 flex items-center gap-2.5 text-[15px] font-medium text-white">
-                <span>{accountKind}</span>
-                <span class="h-1 w-1 rounded-circle bg-white/50" aria-hidden="true"></span>
-                <span class="font-mono text-sm tracking-[0.08em] text-white/72">
-                    {profile?.userid || "--"}
-                </span>
-            </p>
-
-            <h2 class="pb-3.5 pt-11 text-2xl font-medium tracking-[-0.02em] text-ink">
-                Sign-in <span class="text-ink-faint/70">&amp; security</span>
-            </h2>
+<div class="min-h-screen pt-(--safe-area-inset-top) text-ink antialiased">
+    <div class="mx-auto max-w-md px-safe pb-[calc(var(--safe-area-inset-bottom)+2rem)] pt-5 lg:max-w-lg">
+        <div class="flex items-center justify-between">
+            <a href="/view/home" class="icon-btn" aria-label="Go back">
+                <ArrowLeftIcon class="h-5 w-5 text-ink-muted" />
+            </a>
+            <h1 class="text-[17px] font-semibold tracking-tight text-ink">
+                Eat Right <span class="text-ink-faint/70">Settings</span>
+            </h1>
+            <span class="w-10 shrink-0" aria-hidden="true"></span>
         </div>
-    </div>
 
-    <div class="mx-auto max-w-md px-safe pb-[calc(var(--safe-area-inset-bottom)+3rem)] lg:max-w-lg">
-        {#if profileLoaded}
-            <!-- Side-scrolling tiles; the second one peeks past the edge. -->
+        <section aria-label="Your account" class="card mt-4 flex items-center gap-3.5 p-4">
             <div
-                class="no-scrollbar -mx-5 flex snap-x snap-mandatory items-stretch gap-3 overflow-x-auto scroll-px-5 px-5 pb-4"
+                class="relative grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-circle border border-line bg-primary-soft text-[19px] font-bold text-primary-ink"
+                aria-hidden="true"
             >
-                <div class="slide-tile">
-                    <div
-                        class="relative grid h-26 place-items-center rounded-[20px] bg-primary-soft text-primary"
-                    >
-                        {#if passkeyCount}
-                            <span
-                                class="absolute left-2.5 top-2.5 flex h-6 items-center gap-1 rounded-circle bg-success-soft pl-2 pr-2.5 text-xs font-bold text-success"
-                            >
-                                <CheckIcon size={12} strokeWidth={3} />
-                                On
-                            </span>
-                        {/if}
-                        <FingerprintPatternIcon size={54} strokeWidth={1.5} />
-                    </div>
-                    <div class="px-1.5 pb-4 pt-3.5">
-                        <h3 class="text-[22px] font-medium tracking-[-0.02em]">Passkey</h3>
-                        <p class="mt-0.5 text-[13px] font-medium text-ink-faint">
-                            Face, fingerprint or PIN
-                        </p>
+                {initials}
+                {#if avatar}
+                    <!-- Initials stay underneath if the image can't load. -->
+                    <img
+                        src={avatar}
+                        alt=""
+                        class="absolute inset-0 h-full w-full"
+                        onerror={(event) => event.currentTarget.remove()}
+                    />
+                {/if}
+            </div>
+            <div class="flex min-w-0 flex-col gap-1">
+                <p class="line-clamp-2 text-[19px] font-semibold leading-tight tracking-[-0.02em] wrap-anywhere">
+                    {displayName || "--"}
+                </p>
+                <p class="flex items-center gap-2 text-[13px] font-medium text-ink-muted">
+                    <span>{accountKind}</span>
+                    <span class="h-0.75 w-0.75 rounded-circle bg-ink-faint/60" aria-hidden="true"></span>
+                    <span class="truncate font-mono tracking-[0.04em] text-ink-faint">
+                        {profile?.userid || "--"}
+                    </span>
+                </p>
+            </div>
+        </section>
+
+        {#if profileLoaded}
+            <h2 class="mb-2 ml-4.25 mt-7 text-[13px] font-semibold text-ink-faint">
+                Sign-in &amp; security
+            </h2>
+
+            <!-- Only once the list says there are none; a failed load keeps the plain row. -->
+            {#if passkeyCount === 0}
+                <div class="mb-2.5 flex items-center gap-3 rounded-3xl bg-primary-soft py-3.5 pl-4 pr-3.5">
+                    <UserKeyIcon size={26} strokeWidth={1.6} class="shrink-0 text-primary" />
+                    <div class="min-w-0 flex-1">
+                        <p class="text-[15px] font-semibold text-ink">Use a passkey</p>
+                        <p class="text-[13px] font-medium text-ink-muted">Face, fingerprint or PIN</p>
                     </div>
                     <button
                         type="button"
-                        class="btn-primary mt-auto h-11.5 w-full rounded-circle text-[15px] font-bold"
+                        class="h-11 shrink-0 rounded-circle bg-primary px-4.5 text-sm font-bold text-white transition-transform active:scale-[0.97]"
                         onclick={() => (passkeySheetOpen = true)}
                     >
-                        {passkeyCount === 0 ? "Set up" : "Manage"}
+                        Set up
                     </button>
                 </div>
+            {/if}
 
-                <div class="slide-tile">
-                    <div
-                        class="flex h-26 items-center justify-center gap-2 rounded-[20px] bg-canvas"
-                        aria-hidden="true"
+            <MenuList>
+                {#if passkeyCount !== 0}
+                    <MenuRow
+                        title="Passkeys"
+                        hint="Face, fingerprint or PIN"
+                        icon={UserKeyIcon}
+                        onclick={() => (passkeySheetOpen = true)}
                     >
-                        {#each Array(4) as _}
-                            <span class="h-3 w-3 rounded-circle bg-ink"></span>
-                        {/each}
-                        <span class="h-6.5 w-0.5 rounded-sm bg-primary"></span>
-                    </div>
-                    <div class="px-1.5 pb-4 pt-3.5">
-                        <h3 class="text-[22px] font-medium tracking-[-0.02em]">Password</h3>
-                        <p class="mt-0.5 text-[13px] font-medium text-ink-faint">
-                            Your sign-in password
-                        </p>
-                    </div>
-                    <button
-                        type="button"
-                        class="mt-auto h-11.5 w-full rounded-circle bg-ink text-[15px] font-bold text-white transition-transform active:scale-[0.98]"
-                        onclick={() => (changePasswordBottomSheetController = true)}
-                    >
-                        Change
-                    </button>
-                </div>
-            </div>
+                        {#snippet trailing()}
+                            {#if passkeyCount}
+                                <span
+                                    class="flex h-6 shrink-0 items-center gap-1 rounded-circle bg-success-soft pl-2 pr-2.5 text-xs font-bold text-success"
+                                >
+                                    <CheckIcon size={12} strokeWidth={3} />
+                                    On
+                                </span>
+                            {/if}
+                            <ChevronRightIcon size={17} class="menu-row-chevron" />
+                        {/snippet}
+                    </MenuRow>
+                {/if}
+                <MenuRow
+                    title="Change Password"
+                    icon={KeyRoundIcon}
+                    onclick={() => (changePasswordBottomSheetController = true)}
+                />
+            </MenuList>
 
-            <h2 class="pb-3.5 pt-4 text-2xl font-medium tracking-[-0.02em] text-ink">
-                Everything <span class="text-ink-faint/70">else</span>
-            </h2>
+            <h2 class="mb-2 ml-4.25 mt-7 text-[13px] font-semibold text-ink-faint">App</h2>
             <MenuList>
                 <MenuRow
-                    title="Feedback"
+                    title="Send feedback"
                     icon={MessageSquareTextIcon}
                     href="/view/feedback"
                 />
@@ -398,30 +346,36 @@
                         onclick={() => (installSheetOpen = true)}
                     />
                 {/if}
-                <MenuRow
-                    title="Log out"
-                    icon={LogOutIcon}
-                    tone="danger"
-                    chevron={false}
-                    loading={isSigningOut}
-                    onclick={signOut}
-                    disabled={isSigningOut}
-                />
             </MenuList>
+
+            <button
+                type="button"
+                class="mt-7 flex h-13 w-full items-center justify-center gap-2 rounded-circle border border-line bg-surface text-[15px] font-bold text-danger transition-transform active:scale-[0.97] disabled:opacity-45"
+                onclick={signOut}
+                disabled={isSigningOut}
+            >
+                {#if isSigningOut}
+                    <Spinner size={17} />
+                {:else}
+                    <LogOutIcon size={17} />
+                {/if}
+                Log out
+            </button>
         {/if}
+
         {#if isNormalUser(profile?.userid ?? "")}
             <button
-            class="w-full"
+                class="w-full"
                 onpointerdown={onBuildPressStart}
                 onpointerup={onBuildPressEnd}
                 onpointerleave={onBuildPressEnd}
                 onpointercancel={onBuildPressEnd}
             >
                 <p
-                    class="font-mono text-[10px] text-center text-gray-400 uppercase pt-4 select-none"
+                    class="select-none pt-6 text-center font-mono text-[11px] uppercase tracking-[0.06em] text-gray-400"
                     style="-webkit-touch-callout: none; -webkit-user-select: none;"
                 >
-                    v3.1 | BUILD REF: 2-14511
+                    Eat Right · v3.1 · 2-14511
                 </p>
             </button>
         {/if}
@@ -431,19 +385,19 @@
 <!-- Bottom Sheet: Change Password -->
 <Sheet bind:open={changePasswordBottomSheetController} showClose>
     <section>
-        <h2 class="text-lg font-bold tracking-tight text-ink">
+        <h2 class="text-[22px] font-semibold tracking-[-0.02em] text-ink">
             Change password
         </h2>
-        <p class="mt-1 text-xs font-medium text-ink-muted">
-            Use at least 6 characters. You'll sign in with the new password next
-            time.
+        <p class="mt-1 text-sm font-medium leading-snug text-ink-muted">
+            At least 6 characters. You'll be signed out and sign back in with
+            the new one.
         </p>
 
         <form class="mt-5 flex flex-col gap-4" onsubmit={handleChangePassword}>
             <div class="flex flex-col gap-1.5">
                 <label
                     for="current-password"
-                    class="pl-1 text-sm font-medium text-ink-muted"
+                    class="pl-1 text-sm font-semibold text-ink-muted"
                 >
                     Current password
                 </label>
@@ -477,7 +431,7 @@
             <div class="flex flex-col gap-1.5">
                 <label
                     for="new-password"
-                    class="pl-1 text-sm font-medium text-ink-muted"
+                    class="pl-1 text-sm font-semibold text-ink-muted"
                 >
                     New password
                 </label>
@@ -512,7 +466,7 @@
             <div class="flex flex-col gap-1.5">
                 <label
                     for="confirm-password"
-                    class="pl-1 text-sm font-medium text-ink-muted"
+                    class="pl-1 text-sm font-semibold text-ink-muted"
                 >
                     Confirm new password
                 </label>
@@ -520,7 +474,7 @@
                     id="confirm-password"
                     type={showNew ? "text" : "password"}
                     bind:value={confirmPassword}
-                    placeholder="Re-enter the new password"
+                    placeholder="Type it again"
                     autocomplete="new-password"
                     maxlength={128}
                     class="field-input"
@@ -547,7 +501,7 @@
 
             <button
                 type="submit"
-                class="btn-primary mt-1 h-12 text-sm"
+                class="btn-primary mt-1 h-13 rounded-circle text-base font-bold"
                 disabled={isUpdatingPassword}
             >
                 {isUpdatingPassword
