@@ -4,7 +4,7 @@ import {
     paginateWalletTransactions,
     parseWalletTransactionPage,
     WALLET_TRANSACTION_PAGE_SIZE,
-} from "../src/lib/wallet-pagination.ts";
+} from "../src/lib/wallet/pagination.ts";
 
 const transactions = Array.from({ length: 61 }, (_, index) => ({
     id: index + 1,

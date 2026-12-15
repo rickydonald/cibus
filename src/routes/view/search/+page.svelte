@@ -1,6 +1,6 @@
 <script lang="ts">
     import { cart } from "#lib/store/cart.svelte.ts";
-    import { availableItemQuantity } from "#lib/cart-quantity.ts";
+    import { availableItemQuantity } from "#lib/cart/quantity.ts";
     import Fuse from "fuse.js";
     import { onMount } from "svelte";
     import {
@@ -16,7 +16,7 @@
     import {
         fetchEatRight,
         redirectIfEatRightConnectRequired,
-    } from "#lib/utils/eatright-client.ts";
+    } from "#lib/client/eatright-client.ts";
     import {
         normalizeMenuItemName,
         normalizeMenuCategory,

@@ -4,7 +4,7 @@
         XCloseIcon,
     } from "@untitled-theme/icons-svelte";
     import { onMount } from "svelte";
-    import { fetchEatRight } from "#lib/utils/eatright-client.ts";
+    import { fetchEatRight } from "#lib/client/eatright-client.ts";
     import {
         ORDER_STATE_LABEL,
         confirmationUrl,

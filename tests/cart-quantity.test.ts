@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { availableItemQuantity } from "../src/lib/cart-quantity.ts";
+import { availableItemQuantity } from "../src/lib/cart/quantity.ts";
 
 test("uses available stock instead of a hard quantity cap", () => {
     assert.equal(availableItemQuantity(5), 5);

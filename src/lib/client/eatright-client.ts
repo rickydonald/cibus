@@ -1,3 +1,6 @@
+import { readApiResponse } from "#lib/client/api-response.ts";
+import type { AccountSummary } from "#lib/server/eatright-data.ts";
+import type { PaymentStatus } from "#lib/wallet/payment-status.ts";
 import { goto } from "$app/navigation";
 import { clearCachedEatRightProfile } from "#lib/client/eatright-profile.ts";
 import { connection } from "#lib/client/connection.svelte.ts";
@@ -40,4 +43,32 @@ export async function fetchEatRight(
         await redirectIfEatRightConnectRequired(payload?.errorCode);
     }
     return response;
+}
+
+export async function readEatRightResponse<T extends object>(
+    response: Response,
+    fallback: string,
+    invalidResponse?: string,
+) {
+    const result = await readApiResponse<T>(response, fallback, invalidResponse);
+    if (!result.ok && isEatRightConnectRequired(result.errorCode)) {
+        // fetchEatRight already handled 401. Some endpoints return session errors with other statuses.
+        if (response.status !== 401) await redirectIfEatRightConnectRequired(result.errorCode);
+        return null;
+    }
+    return result;
+}
+
+export async function getAccountSummary() {
+    return readEatRightResponse<AccountSummary>(
+        await fetchEatRight("/api/v1/account/show"),
+        "Unable to load wallet balance.",
+    );
+}
+
+export async function getPaymentStatus(orderId: string) {
+    return readEatRightResponse<PaymentStatus>(
+        await fetchEatRight(`/api/v1/wallet/payment-status?order_id=${encodeURIComponent(orderId)}`),
+        "Unable to verify payment.",
+    );
 }

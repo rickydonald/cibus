@@ -1,12 +1,6 @@
-export type CheckoutCartItem = {
-  id: number;
-  amount: number;
-  qty: number;
-  outletid: number;
-  outletname: string;
-  shopno: number;
-  itemname: string;
-};
+import type { CartItem } from "#lib/cart/items.ts";
+
+export type CheckoutCartItem = Omit<CartItem, "available_qty">;
 
 /**
  * Captures every cart field sent to the order API in a stable order so a

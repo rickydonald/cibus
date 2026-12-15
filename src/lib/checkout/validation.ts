@@ -1,3 +1,5 @@
+import type { CartItem } from "#lib/cart/items.ts";
+
 export function hasDuplicateItemIds(items: ReadonlyArray<{ id: number }>): boolean {
   const itemIds = new Set<number>();
 
@@ -10,16 +12,7 @@ export function hasDuplicateItemIds(items: ReadonlyArray<{ id: number }>): boole
 
 const MAX_CART_ITEMS = 50;
 
-export type OrderItem = {
-  id: number;
-  itemname: string;
-  amount: number;
-  qty: number;
-  available_qty: number;
-  shopno: number;
-  outletid: number;
-  outletname: string;
-};
+export type OrderItem = CartItem;
 
 export function validateCart(value: unknown): { cart: OrderItem[]; error?: never }
   | { cart?: never; error: string } {

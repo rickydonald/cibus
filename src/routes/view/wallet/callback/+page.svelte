@@ -7,12 +7,9 @@
         XCircleIcon,
         ClockIcon,
     } from "@untitled-theme/icons-svelte";
-    import {
-        fetchEatRight,
-        redirectIfEatRightConnectRequired,
-    } from "#lib/utils/eatright-client.ts";
+    import { getPaymentStatus } from "#lib/client/eatright-client.ts";
     import { clearPendingPayment } from "#lib/client/pending-payment.ts";
-    import { walletPaymentOutcome } from "#lib/wallet.ts";
+    import { walletPaymentOutcome } from "#lib/wallet/payment-status.ts";
     import Spinner from "#lib/components/custom/Spinner.svelte";
 
     type VerifyState = "verifying" | "success" | "failed" | "pending";
@@ -83,20 +80,15 @@
             pollCount = 0;
         }
         try {
-            const response = await fetchEatRight(
-                `/api/v1/wallet/payment-status?order_id=${encodeURIComponent(orderId)}`,
-            );
-            const data = await response.json();
-
-            if (!response.ok || data.error) {
-                if (await redirectIfEatRightConnectRequired(data.errorCode)) {
-                    return;
-                }
-                message = data.error ?? "Unable to verify payment.";
+            const result = await getPaymentStatus(orderId);
+            if (!result) return;
+            if (!result.ok) {
+                message = result.error;
                 verifyState = "pending";
                 scheduleAutoPoll();
                 return;
             }
+            const data = result.data;
 
             if (typeof data.balance === "number") {
                 balance = data.balance.toFixed(2);

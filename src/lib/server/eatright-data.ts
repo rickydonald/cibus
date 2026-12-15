@@ -1,3 +1,5 @@
+import type { WalletTransactionPage as TransactionPage } from "#lib/wallet/pagination.ts";
+import type { WalletTransaction } from "#lib/wallet/transactions.ts";
 import { TtlCache, hashCacheKey } from "./cache";
 import type { EatRightAuthSession } from "./eatright";
 import { foodcourtApiRequest, FoodcourtApiError } from "./foodcourt-api";
@@ -16,22 +18,7 @@ export type AccountSummary = {
   outlets: Outlet[];
 };
 
-export type WalletTransaction = {
-  date: string;
-  amount: number;
-  balance: number;
-  type: string;
-  remarks: string;
-  sort_time?: number;
-};
-
-export type WalletTransactionPage = {
-  transactions: WalletTransaction[];
-  page: number;
-  pageSize: number;
-  hasMore: boolean;
-  total: number;
-};
+type WalletTransactionPage = TransactionPage<WalletTransaction>;
 
 export type MenuItem = {
   id: number;

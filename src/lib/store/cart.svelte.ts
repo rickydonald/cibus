@@ -1,42 +1,10 @@
 import { browser } from "$app/env";
-import { availableItemQuantity } from "#lib/cart-quantity.ts";
-
-export type CartItem = {
-  id: number;
-  itemname: string;
-  amount: number;
-  qty: number;
-  outletid: number;
-  outletname: string;
-  shopno: number;
-  available_qty: number;
-};
+import { availableItemQuantity } from "#lib/cart/quantity.ts";
+import { groupByOutlet, restoreCart, subtotal, unitCount, type CartItem } from "#lib/cart/items.ts";
 
 const LEGACY_CART_STORAGE_KEY = "kairos:eatright:cart";
 const LEGACY_PENDING_CHECKOUT_KEY = "eatright:pending_checkout_recharge";
 const CART_STORAGE_PREFIX = "kairos:eatright:cart:";
-
-function isCartItem(value: unknown): value is CartItem {
-  if (!value || typeof value !== "object") return false;
-
-  const item = value as Record<string, unknown>;
-
-  return (
-    typeof item.id === "number" &&
-    typeof item.itemname === "string" &&
-    typeof item.amount === "number" &&
-    typeof item.qty === "number" &&
-    Number.isSafeInteger(item.qty) &&
-    typeof item.outletid === "number" &&
-    typeof item.outletname === "string" &&
-    typeof item.shopno === "number" &&
-    typeof item.available_qty === "number" &&
-    Number.isSafeInteger(item.available_qty) &&
-    item.qty > 0 &&
-    item.available_qty > 0 &&
-    item.qty <= item.available_qty
-  );
-}
 
 /**
  * CartStore contains util functions to handle cart and cart items
@@ -82,16 +50,7 @@ class CartStore {
       const raw = localStorage.getItem(key);
       if (!raw) return;
 
-      const parsed: unknown = JSON.parse(raw);
-
-      if (!Array.isArray(parsed)) return;
-
-      // Older carts could contain the same backend item ID under two outlets.
-      const unique = new Map<number, CartItem>();
-      for (const item of parsed) {
-        if (isCartItem(item)) unique.set(item.id, item);
-      }
-      this.items = Array.from(unique.values());
+      this.items = restoreCart(JSON.parse(raw));
     } catch {
       const key = this.storageKey();
       if (key) localStorage.removeItem(key);
@@ -154,24 +113,15 @@ class CartStore {
   }
 
   get totalItems(): number {
-    return this.items.reduce((total, item) => total + item.qty, 0);
+    return unitCount(this.items);
   }
 
   get totalAmount(): number {
-    return this.items.reduce(
-      (total, item) => total + item.amount * item.qty,
-      0,
-    );
+    return subtotal(this.items);
   }
 
   get groupedByOutlet() {
-    const groups = new Map<number, CartItem[]>();
-    for (const item of this.items) {
-      const group = groups.get(item.outletid);
-      if (group) group.push(item);
-      else groups.set(item.outletid, [item]);
-    }
-    return Array.from(groups);
+    return groupByOutlet(this.items);
   }
 }
 

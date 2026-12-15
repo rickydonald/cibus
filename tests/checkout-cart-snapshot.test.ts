@@ -4,7 +4,7 @@ import {
   createCheckoutCartSnapshot,
   matchesCheckoutCartSnapshot,
   type CheckoutCartItem,
-} from "../src/lib/checkout-cart-snapshot.ts";
+} from "../src/lib/checkout/snapshot.ts";
 
 const cart: CheckoutCartItem[] = [
   {

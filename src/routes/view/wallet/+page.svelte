@@ -25,8 +25,10 @@
     import { onMount } from "svelte";
     import {
         fetchEatRight,
-        redirectIfEatRightConnectRequired,
-    } from "#lib/utils/eatright-client.ts";
+        getAccountSummary,
+        getPaymentStatus,
+        readEatRightResponse,
+    } from "#lib/client/eatright-client.ts";
     import { toast } from "svelte-sonner";
     import Spinner from "#lib/components/custom/Spinner.svelte";
     import SafeTopBar from "#lib/components/custom/SafeTopBar.svelte";
@@ -38,16 +40,26 @@
     } from "#lib/client/pending-payment.ts";
     import {
         isValidRechargeAmount,
+        rechargeError,
+        rechargeRequest,
+        sanitizeAmount,
+        type PaymentChoice,
+        type RechargeResponse,
+    } from "#lib/wallet/recharge.ts";
+    import {
+        groupTransactions,
         isWalletCashTopup,
         isWalletRefund,
-        type CheckoutPaymentMode,
-    } from "#lib/wallet.ts";
+        transactionKey,
+        transactionTime,
+        walletPage,
+        type WalletPage,
+        type WalletTransaction,
+    } from "#lib/wallet/transactions.ts";
+    import { checkoutReturnUrl } from "#lib/wallet/payment-status.ts";
     import { openWorldlineCheckout } from "#lib/client/worldline-checkout.ts";
     import * as publicEnv from "$app/env/public";
 
-    // "gateway" sends no paymentMode, so the API uses the old redirect to
-    // Worldline's hosted payment page.
-    type PaymentChoice = CheckoutPaymentMode | "gateway";
     const PAYMENT_METHODS: {
         mode: PaymentChoice;
         label: string;
@@ -79,22 +91,6 @@
             icon: GlobeIcon,
         },
     ];
-
-    type WalletTransaction = {
-        date: string;
-        amount: number;
-        balance: number;
-        sort_time: number;
-        type: "CREDIT" | "DEBIT" | "Cash Topup" | "Aborted" | string;
-        remarks: string;
-    };
-
-    type WalletPagination = {
-        page: number;
-        pageSize: number;
-        hasMore: boolean;
-        total: number;
-    };
 
     let walletBalance = $state<string | null>(null);
     let profile = $state<CachedEatRightProfile | null>(null);
@@ -186,13 +182,6 @@
         amount = val.toString();
     }
 
-    const MIN_RECHARGE = 1;
-
-    // Whole rupees only: strip non-digits and unnecessary leading zeros.
-    function sanitizeAmount(raw: string) {
-        return raw.replace(/\D/g, "").replace(/^0+/, "");
-    }
-
     function handleAmountInput(event: Event) {
         const input = event.currentTarget as HTMLInputElement;
         const clean = sanitizeAmount(input.value);
@@ -222,11 +211,9 @@
         if (isCheckingPending) return;
         isCheckingPending = true;
         try {
-            const response = await fetchEatRight(
-                `/api/v1/wallet/payment-status?order_id=${encodeURIComponent(orderId)}`,
-            );
-            const data = await response.json();
-            if (!response.ok) return;
+            const result = await getPaymentStatus(orderId);
+            if (!result?.ok) return;
+            const data = result.data;
             const current = getPendingPayment();
             if (current?.orderId !== orderId) {
                 // Settled elsewhere (callback page, another tab) or replaced.
@@ -259,54 +246,34 @@
         toast.success(message, { duration: 3000 });
     }
 
+    async function fetchWalletPage(page: number) {
+        return readEatRightResponse<WalletPage>(
+            await fetchEatRight(`/api/v1/wallet?page=${page}`),
+            "Unable to load wallet transactions.",
+        );
+    }
+
     async function loadWallet(options: { preserveError?: boolean } = {}) {
         isLoading = true;
         if (!options.preserveError) error = "";
 
         try {
-            const [accountResponse, walletResponse] = await Promise.all([
-                fetchEatRight("/api/v1/account/show"),
-                fetchEatRight("/api/v1/wallet?page=1"),
-            ]);
-
-            const accountData = await accountResponse.json();
-            const walletData = await walletResponse.json();
-
-            if (!accountResponse.ok || accountData.error) {
-                if (
-                    await redirectIfEatRightConnectRequired(
-                        accountData.errorCode,
-                    )
-                )
-                    return;
-                error = accountData.error ?? "Unable to load wallet balance.";
+            const [account, wallet] = await Promise.all([getAccountSummary(), fetchWalletPage(1)]);
+            if (!account || !wallet) return;
+            if (!account.ok) {
+                error = account.error;
                 return;
             }
-
-            if (!walletResponse.ok || walletData.error) {
-                if (
-                    await redirectIfEatRightConnectRequired(
-                        walletData.errorCode,
-                    )
-                )
-                    return;
-                error =
-                    walletData.error ?? "Unable to load wallet transactions.";
+            if (!wallet.ok) {
+                error = wallet.error;
                 return;
             }
-
+            const accountData = account.data;
             walletBalance = accountData.walletBalance ?? "0.00";
             profile =
                 cacheEatRightProfile(accountData.name, accountData.userid) ??
                 profile;
-            transactions = Array.isArray(walletData.transactions)
-                ? walletData.transactions
-                : [];
-            const pagination = walletData.pagination as
-                | Partial<WalletPagination>
-                | undefined;
-            transactionPage = Number(pagination?.page) || 1;
-            hasMoreTransactions = pagination?.hasMore === true;
+            ({ transactions, transactionPage, hasMoreTransactions } = walletPage(wallet.data, 1));
         } catch {
             error = "Unable to load wallet.";
         } finally {
@@ -314,98 +281,22 @@
         }
     }
 
-    // Backend sends "20-06-2026 12:00 PM" (DD-MM-YYYY, IST): group by the day part, show the time part.
-    const DAY_PATTERN = /^(\d{2})-(\d{2})-(\d{4})\s*(.*)$/;
-
-    function dayLabel(date: Date): string {
-        const today = new Date();
-        const yesterday = new Date();
-        yesterday.setDate(today.getDate() - 1);
-        if (date.toDateString() === today.toDateString()) return "Today";
-        if (date.toDateString() === yesterday.toDateString())
-            return "Yesterday";
-        return new Intl.DateTimeFormat("en-IN", {
-            day: "numeric",
-            month: "short",
-            ...(date.getFullYear() !== today.getFullYear() && {
-                year: "numeric",
-            }),
-        }).format(date);
-    }
-
-    // Unparseable dates land in "Earlier" and keep their full text.
-    function transactionTime(tx: WalletTransaction): string {
-        return DAY_PATTERN.exec(tx.date ?? "")?.[4] || tx.date;
-    }
-
-    const transactionGroups = $derived.by(() => {
-        if (!groupByDay) return [{ label: "", items: transactions }];
-        const groups: { label: string; items: WalletTransaction[] }[] = [];
-        for (const tx of transactions) {
-            const match = DAY_PATTERN.exec(tx.date ?? "");
-            const label = match
-                ? dayLabel(
-                      new Date(
-                          Number(match[3]),
-                          Number(match[2]) - 1,
-                          Number(match[1]),
-                      ),
-                  )
-                : "Earlier";
-            const last = groups[groups.length - 1];
-            if (last?.label === label) last.items.push(tx);
-            else groups.push({ label, items: [tx] });
-        }
-        return groups;
-    });
-
-    function transactionKey(transaction: WalletTransaction): string {
-        return [
-            transaction.sort_time,
-            transaction.date,
-            transaction.amount,
-            transaction.balance,
-            transaction.type,
-            transaction.remarks,
-        ].join("|");
-    }
+    const transactionGroups = $derived(groupTransactions(transactions, groupByDay));
 
     async function loadMoreTransactions() {
         if (isLoadingMore || !hasMoreTransactions) return;
 
         isLoadingMore = true;
         try {
-            const response = await fetchEatRight(
-                `/api/v1/wallet?page=${transactionPage + 1}`,
-            );
-            const data = await response.json();
-
-            if (!response.ok || data.error) {
-                if (await redirectIfEatRightConnectRequired(data.errorCode)) {
-                    return;
-                }
-                throw new Error(data.error ?? "Unable to load more activity");
+            const page = transactionPage + 1;
+            const wallet = await fetchWalletPage(page);
+            if (!wallet) return;
+            if (!wallet.ok) {
+                toast.error(wallet.error);
+                return;
             }
-
-            const nextTransactions: WalletTransaction[] = Array.isArray(
-                data.transactions,
-            )
-                ? data.transactions
-                : [];
-            const existingKeys = new Set(transactions.map(transactionKey));
-            transactions = [
-                ...transactions,
-                ...nextTransactions.filter(
-                    (transaction) =>
-                        !existingKeys.has(transactionKey(transaction)),
-                ),
-            ];
-
-            const pagination = data.pagination as
-                | Partial<WalletPagination>
-                | undefined;
-            transactionPage = Number(pagination?.page) || transactionPage + 1;
-            hasMoreTransactions = pagination?.hasMore === true;
+            ({ transactions, transactionPage, hasMoreTransactions } =
+                walletPage(wallet.data, page, transactions));
         } catch {
             toast.error("Unable to load more wallet activity.");
         } finally {
@@ -414,48 +305,24 @@
     }
 
     async function rechargeWallet() {
-        error = "";
         message = "";
-        const depositAmount = Number(amount);
-
-        if (pendingPayment) {
-            error =
-                "Cancel the pending transaction before starting another payment.";
-            return;
-        }
-
-        if (!amount) {
-            error = "Enter the recharge amount.";
-            return;
-        }
-
-        if (!isValidRechargeAmount(depositAmount)) {
-            error = `Recharge amount must be at least ₹${MIN_RECHARGE} and use whole rupees.`;
-            return;
-        }
+        error = rechargeError(amount, pendingPayment !== null);
+        if (error) return;
 
         isSubmitting = true;
         try {
             const response = await fetchEatRight("/api/v1/wallet", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    amount: depositAmount,
-                    confirmAmount: depositAmount,
-                    paymentMode:
-                        paymentMode === "gateway" ? undefined : paymentMode,
-                }),
+                body: JSON.stringify(rechargeRequest(amountValue, paymentMode)),
             });
-            const data = await response.json();
-
-            if (!response.ok || data.error) {
-                if (await redirectIfEatRightConnectRequired(data.errorCode))
-                    return;
-                error =
-                    data.error ?? data.message ?? "Unable to start recharge.";
+            const result = await readEatRightResponse<RechargeResponse>(response, "Unable to start recharge.");
+            if (!result?.ok) {
+                error = result?.error ?? "";
                 isSubmitting = false;
                 return;
             }
+            const data = result.data;
 
             if (data.status === "checkout" && data.checkout) {
                 try {
@@ -465,21 +332,7 @@
                     await openWorldlineCheckout(
                         data.checkout,
                         (statusCode) => {
-                            // Always let the backend decide: a UPI app payment can
-                            // succeed while the sheet reports an abort (0392).
-                            const params = new URLSearchParams({
-                                return: "/view/wallet",
-                                order_id: orderId,
-                            });
-                            if (
-                                statusCode !== "0300" &&
-                                statusCode !== "0398"
-                            ) {
-                                params.set("status", "FAILURE");
-                            }
-                            window.location.assign(
-                                `/view/wallet/callback?${params}`,
-                            );
+                            window.location.assign(checkoutReturnUrl(orderId, statusCode));
                         },
                         {
                             upiAppButtons:
@@ -542,11 +395,9 @@
         let verifiedStatus: string | null = null;
         if (orderId) {
             try {
-                const response = await fetchEatRight(
-                    `/api/v1/wallet/payment-status?order_id=${encodeURIComponent(orderId)}`,
-                );
-                const data = await response.json();
-                if (response.ok) verifiedStatus = data.status;
+                const result = await getPaymentStatus(orderId);
+                if (!result) return;
+                if (result.ok) verifiedStatus = result.data.status ?? null;
             } catch {
                 error = "Unable to verify the returned payment.";
             }

@@ -8,12 +8,12 @@ import { clearEatRightDataCache, getAccountSummary, getWalletTransactions } from
 import { DEV_MODE } from "#lib/server/dev.ts";
 import { officialApiUrl, foodcourtApiRequest, FoodcourtApiError } from "#lib/server/foodcourt-api.ts";
 import { createPaymentCallbackPath } from "#lib/server/payment-callback.ts";
-import { isCheckoutPaymentMode, isValidRechargeAmount } from "#lib/wallet.ts";
+import { isCheckoutPaymentMode, isValidRechargeAmount } from "#lib/wallet/recharge.ts";
 import { reservedRechargeCode } from "#lib/server/recharge-codes.ts";
 import {
   paginateWalletTransactions,
   parseWalletTransactionPage,
-} from "#lib/wallet-pagination.ts";
+} from "#lib/wallet/pagination.ts";
 
 const PAYMENT_INIT_TIMEOUT_MS = 15_000;
 

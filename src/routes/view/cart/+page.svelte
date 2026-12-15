@@ -2,8 +2,9 @@
     import { goto } from "$app/navigation";
     import {
         fetchEatRight,
-        redirectIfEatRightConnectRequired,
-    } from "#lib/utils/eatright-client.ts";
+        getAccountSummary,
+        readEatRightResponse,
+    } from "#lib/client/eatright-client.ts";
     import {
         ArrowLeftIcon,
         ShoppingCart01Icon,
@@ -15,8 +16,8 @@
         ArrowRightIcon,
     } from "@untitled-theme/icons-svelte";
     import Spinner from "#lib/components/custom/Spinner.svelte";
-    import { cart, type CartItem } from "#lib/store/cart.svelte.ts";
-    import { availableItemQuantity } from "#lib/cart-quantity.ts";
+    import { cart } from "#lib/store/cart.svelte.ts";
+    import { availableItemQuantity } from "#lib/cart/quantity.ts";
     import { onMount } from "svelte";
     import type { Attachment } from "svelte/attachments";
     import helpers from "#lib/helpers.ts";
@@ -24,7 +25,7 @@
     import { flip } from "svelte/animate";
     import { contentReveal, collapse } from "#lib/utils/transitions.ts";
     import { toast } from "svelte-sonner";
-    import { createCheckoutCartSnapshot } from "#lib/checkout-cart-snapshot.ts";
+    import { createCheckoutCartSnapshot } from "#lib/checkout/snapshot.ts";
     import {
         clearPendingOrderCheckout,
         getOrCreatePendingOrderCheckout,
@@ -35,8 +36,8 @@
     } from "#lib/utils/display-text.ts";
     import { WalletIcon } from "@lucide/svelte";
 
-    const ALL_STORES_CLOSED_MESSAGE =
-        "All food counters are closed. Checkout is unavailable.";
+    import { unitCount as countUnits, subtotal } from "#lib/cart/items.ts";
+    import { checkoutBalance, checkoutMessage, outletAvailability } from "#lib/checkout/availability.ts";
 
     let isPlacingOrder = $state(false);
     let isWalletLoading = $state(true);
@@ -45,47 +46,13 @@
     let areAllStoresClosed = $state(false);
     let closedOutletIds = $state<Set<number>>(new Set());
 
-    const checkoutAvailabilityMessage = $derived.by(() => {
-        if (areAllStoresClosed) return ALL_STORES_CLOSED_MESSAGE;
-
-        const closedStoreNames = Array.from(
-            new Set(
-                cart.items
-                    .filter((item) => closedOutletIds.has(item.outletid))
-                    .map((item) => normalizeStoreName(item.outletname)),
-            ),
-        );
-        if (closedStoreNames.length === 0) return "";
-        if (closedStoreNames.length === 1) {
-            return `${closedStoreNames[0]} is closed. Remove its items to continue.`;
-        }
-        return "Some counters are closed. Remove their items to continue.";
-    });
-
-    const hasInsufficientBalance = $derived(
-        walletBalance !== null && cart.totalAmount > walletBalance,
+    const checkoutAvailabilityMessage = $derived(
+        checkoutMessage(cart.items, closedOutletIds, areAllStoresClosed),
     );
-    const rechargeShortfall = $derived(
-        walletBalance === null
-            ? 0
-            : Number(Math.max(cart.totalAmount - walletBalance, 0).toFixed(2)),
-    );
-    const balanceAfterOrder = $derived(
-        walletBalance === null
-            ? null
-            : Number(Math.max(walletBalance - cart.totalAmount, 0).toFixed(2)),
+    const { hasInsufficientBalance, rechargeShortfall, balanceAfterOrder } = $derived(
+        checkoutBalance(cart.totalAmount, walletBalance),
     );
     const grouped = $derived(cart.groupedByOutlet);
-
-    // Distinct counters in the cart — drives the header subtitle.
-
-    function outletUnitCount(items: CartItem[]) {
-        return items.reduce((sum, item) => sum + item.qty, 0);
-    }
-
-    function outletSubtotal(items: CartItem[]) {
-        return items.reduce((sum, item) => sum + item.amount * item.qty, 0);
-    }
 
     // Whole rupees stay whole; anything with paise is rounded to two places.
     function money(amount: number) {
@@ -108,46 +75,14 @@
         error = "";
 
         try {
-            const response = await fetchEatRight("/api/v1/account/show");
-            const data = await response.json();
-
-            if (!response.ok || data.error) {
-                if (await redirectIfEatRightConnectRequired(data.errorCode)) {
-                    return null;
-                }
-
-                error = data.error ?? "Unable to load wallet balance.";
+            const result = await getAccountSummary();
+            if (!result) return null;
+            if (!result.ok) {
+                error = result.error;
                 return null;
             }
-
-            walletBalance = Number(data.walletBalance ?? 0);
-            const outlets = (
-                Array.isArray(data.outlets) ? data.outlets : []
-            ) as unknown[];
-            const nextClosedOutletIds = new Set<number>();
-            for (const outlet of outlets) {
-                if (
-                    outlet === null ||
-                    typeof outlet !== "object" ||
-                    (outlet as { isClosed?: unknown }).isClosed !== true
-                ) {
-                    continue;
-                }
-
-                const outletId = Number((outlet as { id?: unknown }).id);
-                if (Number.isSafeInteger(outletId) && outletId > 0) {
-                    nextClosedOutletIds.add(outletId);
-                }
-            }
-            closedOutletIds = nextClosedOutletIds;
-            areAllStoresClosed =
-                outlets.length === 0 ||
-                outlets.every(
-                    (outlet) =>
-                        outlet !== null &&
-                        typeof outlet === "object" &&
-                        (outlet as { isClosed?: unknown }).isClosed === true,
-                );
+            walletBalance = Number(result.data.walletBalance ?? 0);
+            ({ closedOutletIds, areAllStoresClosed } = outletAvailability(result.data.outlets));
             return walletBalance;
         } catch {
             error = "Unable to load wallet balance.";
@@ -191,32 +126,21 @@
                     checkoutId,
                 }),
             });
-            const responseText = await response.text();
-            let data: Record<string, unknown>;
-            try {
-                data = JSON.parse(responseText) as Record<string, unknown>;
-            } catch {
-                error = response.ok
+            const result = await readEatRightResponse<Record<string, unknown>>(
+                response,
+                "Unable to place your order.",
+                response.ok
                     ? "EatRight returned an invalid checkout response."
-                    : `Checkout service failed with HTTP ${response.status}.`;
+                    : `Checkout service failed with HTTP ${response.status}.`,
+            );
+            if (!result) return;
+            if (!result.ok) {
+                error = result.error;
                 return;
             }
-
-            if (!response.ok || data.error) {
-                if (
-                    await redirectIfEatRightConnectRequired(
-                        typeof data.errorCode === "string"
-                            ? data.errorCode
-                            : undefined,
-                    )
-                ) {
-                    return;
-                }
-
-                error =
-                    typeof data.error === "string"
-                        ? data.error
-                        : "Unable to place your order.";
+            const data = result.data;
+            if (data.success !== true) {
+                error = "EatRight returned an invalid checkout response.";
                 return;
             }
 
@@ -365,7 +289,7 @@
             >
                 {#each grouped as [outletId, outletItems] (outletId)}
                     {@const outlet = outletItems[0].outletname}
-                    {@const unitCount = outletUnitCount(outletItems)}
+                    {@const unitCount = countUnits(outletItems)}
                     {@const outletClosed = closedOutletIds.has(outletId)}
                     <div
                         class="card overflow-hidden rounded-3xl"
@@ -533,7 +457,7 @@
                                 {normalizeStoreName(outlet)}
                             </span>
                             <span class="font-mono text-sm tabular-nums text-ink">
-                                ₹{money(outletSubtotal(items))}
+                                ₹{money(subtotal(items))}
                             </span>
                         </div>
                     {/each}

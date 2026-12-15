@@ -6,11 +6,11 @@ import {
 import { clearEatRightDataCache } from "#lib/server/eatright-data.ts";
 import { DEV_MODE } from "#lib/server/dev.ts";
 import { officialApiUrl } from "#lib/server/foodcourt-api.ts";
-import { validateCart, type OrderItem } from "#lib/order-validation.ts";
+import { CHECKOUT_ID_PATTERN } from "#lib/checkout/id.ts";
+import { validateCart, type OrderItem } from "#lib/checkout/validation.ts";
 
 const MAX_BODY_BYTES = 64 * 1024;
 const CHECKOUT_TIMEOUT_MS = 15_000;
-const CHECKOUT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 type CheckoutBody = {
   checkoutId?: unknown;
@@ -80,7 +80,7 @@ export async function POST(event) {
   }
 
   const checkoutId = typeof body.checkoutId === "string" ? body.checkoutId.trim() : "";
-  if (!CHECKOUT_ID.test(checkoutId)) {
+  if (!CHECKOUT_ID_PATTERN.test(checkoutId)) {
     return json({ error: "A valid checkout ID is required", errorCode: "checkout_id_invalid" }, { status: 400 });
   }
 

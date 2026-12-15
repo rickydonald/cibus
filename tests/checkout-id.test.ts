@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { CHECKOUT_ID_PATTERN, createCheckoutId } from "../src/lib/checkout-id.ts";
+import { CHECKOUT_ID_PATTERN, createCheckoutId } from "../src/lib/checkout/id.ts";
 
 test("creates valid UUID v4 checkout IDs without Web Crypto", () => {
   const ids = Array.from({ length: 100 }, () => createCheckoutId(null));

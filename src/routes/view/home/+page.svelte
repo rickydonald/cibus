@@ -7,10 +7,8 @@
     import { onMount, untrack } from "svelte";
     import PasskeySheet from "#lib/components/custom/PasskeySheet.svelte";
     import { listPasskeys, supportsPasskeys } from "#lib/client/passkeys.ts";
-    import {
-        fetchEatRight,
-        redirectIfEatRightConnectRequired,
-    } from "#lib/utils/eatright-client.ts";
+    import { getAccountSummary } from "#lib/client/eatright-client.ts";
+    import type { AccountSummary } from "#lib/server/eatright-data.ts";
     import {
         cacheEatRightProfile,
         getCachedEatRightProfile,
@@ -32,21 +30,7 @@
     } from "#lib/utils/person-name.ts";
     import { normalizeStoreName } from "#lib/utils/display-text.ts";
 
-    type Outlet = {
-        id: number;
-        name: string;
-        shopNo: number;
-        isClosed: boolean;
-    };
-
-    type EatRightAccountDetails = {
-        name: string;
-        userid: string;
-        walletBalance: string;
-        outlets: Outlet[];
-    };
-
-    let accountDetails = $state<EatRightAccountDetails | null>(null);
+    let accountDetails = $state<AccountSummary | null>(null);
     let scrollY = $state(0);
     let cachedProfile = $state<CachedEatRightProfile | null>(null);
     let navigatingOutletId = $state<number | null>(null);
@@ -68,19 +52,10 @@
 
     async function getAccountDetails() {
         try {
-            const response = await fetchEatRight("/api/v1/account/show");
-            const data = await response.json();
-
-            if (!response.ok || data.error) {
-                if (await redirectIfEatRightConnectRequired(data.errorCode)) {
-                    return;
-                }
-
-                throw new Error(
-                    data.error ?? "Unable to load EatRight account",
-                );
-            }
-
+            const result = await getAccountSummary();
+            if (!result) return;
+            if (!result.ok) throw new Error(result.error);
+            const data = result.data;
             accountDetails = data;
             cachedProfile = cacheEatRightProfile(data.name, data.userid);
         } catch (error) {

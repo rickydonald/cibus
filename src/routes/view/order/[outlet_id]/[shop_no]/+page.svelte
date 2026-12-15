@@ -1,7 +1,7 @@
 <script lang="ts">
     import type { PageProps } from "./$types";
     import { cart } from "#lib/store/cart.svelte.ts";
-    import { availableItemQuantity } from "#lib/cart-quantity.ts";
+    import { availableItemQuantity } from "#lib/cart/quantity.ts";
     import { onMount } from "svelte";
     import {
         ArrowLeftIcon,
@@ -15,7 +15,7 @@
     import {
         fetchEatRight,
         redirectIfEatRightConnectRequired,
-    } from "#lib/utils/eatright-client.ts";
+    } from "#lib/client/eatright-client.ts";
     import FloatingCartBar from "#lib/components/custom/FloatingCartBar.svelte";
     import helpers from "#lib/helpers.ts";
     import {

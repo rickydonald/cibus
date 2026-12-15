@@ -3,7 +3,7 @@
     import {
         fetchEatRight,
         redirectIfEatRightConnectRequired,
-    } from "#lib/utils/eatright-client.ts";
+    } from "#lib/client/eatright-client.ts";
     import { page } from "$app/state";
     import OrderPlacedOverlay from "#lib/components/custom/OrderPlacedOverlay.svelte";
     import {
