@@ -12,6 +12,7 @@
         redirectIfEatRightConnectRequired,
     } from "#lib/utils/eatright-client.ts";
     import { clearPendingPayment } from "#lib/client/pending-payment.ts";
+    import { walletPaymentOutcome } from "#lib/wallet.ts";
     import Spinner from "#lib/components/custom/Spinner.svelte";
 
     type VerifyState = "verifying" | "success" | "failed" | "pending";
@@ -21,6 +22,9 @@
     // before settling on "pending".
     const POLL_INTERVAL_MS = 4000;
     const MAX_AUTO_POLLS = 8;
+    // A closed sheet (gateway FAILURE) gets ~8s for UPI to settle; later
+    // successes are credited by S2S or the admin panel.
+    const GATEWAY_FAILURE_POLLS = 2;
     const CONTINUE_DELAY_MS = 1200;
     let pollCount = 0;
     let pollTimer: ReturnType<typeof setTimeout> | null = null;
@@ -102,19 +106,13 @@
                 ? transactionAmount.toFixed(2)
                 : null;
 
-            if (data.status === "SUCCESS") {
-                verifyState = "success";
+            verifyState = walletPaymentOutcome(data.status, gatewayStatus, pollCount < GATEWAY_FAILURE_POLLS);
+            if (verifyState === "success") {
                 clearPendingPayment();
                 scheduleContinuation();
-            } else if (data.status === "FAILURE") {
-                verifyState = "failed";
-                clearPendingPayment();
-            } else if (gatewayStatus === "FAILURE") {
-                // Gateway said it failed and we found no credit — trust it.
-                verifyState = "failed";
+            } else if (verifyState === "failed") {
                 clearPendingPayment();
             } else {
-                verifyState = "pending";
                 scheduleAutoPoll();
             }
         } catch (error) {

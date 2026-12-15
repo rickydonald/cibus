@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+    isCheckoutPaymentMode,
     isValidRechargeAmount,
     isWalletCashTopup,
     isWalletRefund,
+    walletPaymentOutcome,
 } from "../src/lib/wallet.ts";
 import { createPaymentCallbackPath } from "../src/lib/server/payment-callback.ts";
 
@@ -34,4 +36,21 @@ test("accepts whole-rupee recharges above the former Rs.1000 limit", () => {
     assert.equal(isValidRechargeAmount(0), false);
     assert.equal(isValidRechargeAmount(10.5), false);
     assert.equal(isValidRechargeAmount(Number.POSITIVE_INFINITY), false);
+});
+
+test("accepts only the in-app Worldline payment modes", () => {
+    for (const mode of ["UPI", "cards", "netBanking"]) {
+        assert.equal(isCheckoutPaymentMode(mode), true);
+    }
+    for (const mode of ["all", "upi", "wallets", "", null, undefined, 1]) {
+        assert.equal(isCheckoutPaymentMode(mode), false);
+    }
+});
+
+test("a closed sheet is not a failure while the backend still says pending", () => {
+    assert.equal(walletPaymentOutcome("PENDING", "FAILURE", true), "pending");
+    assert.equal(walletPaymentOutcome("PENDING", "FAILURE", false), "failed");
+    assert.equal(walletPaymentOutcome("UNKNOWN", "", false), "pending");
+    assert.equal(walletPaymentOutcome("SUCCESS", "FAILURE", true), "success");
+    assert.equal(walletPaymentOutcome("FAILURE", "", true), "failed");
 });

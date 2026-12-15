@@ -8,7 +8,7 @@ import { clearEatRightDataCache, getAccountSummary, getWalletTransactions } from
 import { DEV_MODE } from "#lib/server/dev.ts";
 import { officialApiUrl, foodcourtApiRequest, FoodcourtApiError } from "#lib/server/foodcourt-api.ts";
 import { createPaymentCallbackPath } from "#lib/server/payment-callback.ts";
-import { isValidRechargeAmount } from "#lib/wallet.ts";
+import { isCheckoutPaymentMode, isValidRechargeAmount } from "#lib/wallet.ts";
 import { reservedRechargeCode } from "#lib/server/recharge-codes.ts";
 import {
   paginateWalletTransactions,
@@ -71,13 +71,13 @@ export async function GET(event) {
 }
 
 export async function POST(event) {
-  let body: { amount?: unknown; confirmAmount?: unknown };
+  let body: { amount?: unknown; confirmAmount?: unknown; paymentMode?: unknown };
   try {
     body = await event.request.json();
   } catch {
     return json({ error: "Invalid JSON body", errorCode: "invalid_json" }, { status: 400 });
   }
-  const { amount, confirmAmount } = body ?? {};
+  const { amount, confirmAmount, paymentMode } = body ?? {};
   const depositAmount = Number(amount);
   const confirmedAmount = Number(confirmAmount);
 
@@ -92,6 +92,10 @@ export async function POST(event) {
       },
       { status: 400 },
     );
+  }
+
+  if (paymentMode !== undefined && !isCheckoutPaymentMode(paymentMode)) {
+    return json({ error: "Choose a payment method", errorCode: "invalid_payment_mode" }, { status: 400 });
   }
 
   if (DEV_MODE) {
@@ -115,6 +119,38 @@ export async function POST(event) {
   }
 
   const { accessToken } = session;
+
+  // In-app Worldline Checkout: the backend creates the order and signs the
+  // Checkout.js request. 503/404 means it isn't set up there yet, so fall
+  // through to the hosted-page redirect below.
+  if (paymentMode !== undefined) {
+    try {
+      const data = await foodcourtApiRequest<Record<string, unknown>>("/ajax/payment/fccheckout.jsp", {
+        accessToken,
+        method: "POST",
+        body: new URLSearchParams({
+          amount: String(depositAmount),
+          confirmAmount: String(confirmedAmount),
+          paymentMode,
+          app_callback_path: createPaymentCallbackPath(),
+        }),
+      });
+      if (data?.status !== "checkout" || !data.checkout || typeof data.orderId !== "string") {
+        return json({ error: "Foodcourt returned an invalid checkout response" }, { status: 502 });
+      }
+      clearEatRightDataCache(accessToken);
+      return json({ status: "checkout", orderId: data.orderId, checkout: data.checkout });
+    } catch (error) {
+      const authError = foodcourtAuthErrorResponse(event, error);
+      if (authError) return authError;
+      const fallback = error instanceof FoodcourtApiError && (error.status === 503 || error.status === 404);
+      if (!fallback) {
+        const status = error instanceof FoodcourtApiError ? error.status : 502;
+        const message = error instanceof FoodcourtApiError ? error.message : "Failed to start wallet recharge";
+        return json({ error: message }, { status });
+      }
+    }
+  }
 
   const form = new URLSearchParams({
     action: "insert",

@@ -3,11 +3,20 @@
         ArrowDownLeftIcon,
         ArrowUpRightIcon,
         CalendarDaysIcon,
+        CheckIcon,
+        ChevronRightIcon,
+        ClockIcon,
+        CreditCardIcon,
+        GlobeIcon,
+        LandmarkIcon,
         ListIcon,
+        LockIcon,
         MinusIcon,
-        RotateCcwIcon,
+                RotateCcwIcon,
+        SmartphoneIcon,
     } from "@lucide/svelte";
     import { XCloseIcon } from "@untitled-theme/icons-svelte";
+    import { Sheet } from "@ricky-donald/hades";
     import {
         cacheEatRightProfile,
         getCachedEatRightProfile,
@@ -31,7 +40,25 @@
         isValidRechargeAmount,
         isWalletCashTopup,
         isWalletRefund,
+        type CheckoutPaymentMode,
     } from "#lib/wallet.ts";
+    import { openWorldlineCheckout } from "#lib/client/worldline-checkout.ts";
+    import * as publicEnv from "$app/env/public";
+
+    // "gateway" sends no paymentMode, so the API uses the old redirect to
+    // Worldline's hosted payment page.
+    type PaymentChoice = CheckoutPaymentMode | "gateway";
+    const PAYMENT_METHODS: {
+        mode: PaymentChoice;
+        label: string;
+        hint: string;
+        icon: typeof SmartphoneIcon;
+    }[] = [
+        { mode: "UPI", label: "UPI", hint: "Google Pay, PhonePe and more", icon: SmartphoneIcon },
+        { mode: "cards", label: "Debit or credit card", hint: "Visa, Mastercard, RuPay", icon: CreditCardIcon },
+        { mode: "netBanking", label: "Net banking", hint: "Pay from your bank account", icon: LandmarkIcon },
+        { mode: "gateway", label: "Payment gateway", hint: "Continue on Worldline's page with all options", icon: GlobeIcon },
+    ];
 
     type WalletTransaction = {
         date: string;
@@ -53,6 +80,16 @@
     let profile = $state<CachedEatRightProfile | null>(null);
     let transactions = $state<WalletTransaction[]>([]);
     let amount = $state("");
+    let paymentMode = $state<PaymentChoice>("UPI");
+    let paymentSheetOpen = $state(false);
+    const selectedMethod = $derived(
+        PAYMENT_METHODS.find((method) => method.mode === paymentMode) ?? PAYMENT_METHODS[0],
+    );
+
+    function choosePaymentMethod(mode: PaymentChoice) {
+        paymentMode = mode;
+        paymentSheetOpen = false;
+    }
     let isLoading = $state(true);
     let isLoadingMore = $state(false);
     let transactionPage = $state(1);
@@ -154,6 +191,42 @@
         // Browser back/forward cache restores isSubmitting=true from the page
         // that left for the gateway. The persisted record now owns the lock.
         isSubmitting = false;
+        if (pendingPayment) void checkPendingPayment(pendingPayment.orderId);
+    }
+
+    // iOS can reload this tab while the user pays in a UPI app, losing the
+    // Checkout sheet's result, so ask the backend (which asks Worldline).
+    let isCheckingPending = false;
+    async function checkPendingPayment(orderId: string) {
+        if (isCheckingPending) return;
+        isCheckingPending = true;
+        try {
+            const response = await fetchEatRight(
+                `/api/v1/wallet/payment-status?order_id=${encodeURIComponent(orderId)}`,
+            );
+            const data = await response.json();
+            if (!response.ok) return;
+            const current = getPendingPayment();
+            if (current?.orderId !== orderId) {
+                // Settled elsewhere (callback page, another tab) or replaced.
+                pendingPayment = current;
+                return;
+            }
+            if (data.status === "SUCCESS") {
+                clearPendingPayment();
+                pendingPayment = null;
+                message = "Payment completed successfully!";
+                toast.success(message, { duration: 3000 });
+                await loadWallet();
+            } else if (data.status === "FAILURE") {
+                clearPendingPayment();
+                pendingPayment = null;
+            }
+        } catch {
+            // Offline or backend down: keep the pending lock and its cancel button.
+        } finally {
+            isCheckingPending = false;
+        }
     }
 
     function cancelPendingTransaction() {
@@ -339,6 +412,7 @@
                 body: JSON.stringify({
                     amount: depositAmount,
                     confirmAmount: depositAmount,
+                    paymentMode: paymentMode === "gateway" ? undefined : paymentMode,
                 }),
             });
             const data = await response.json();
@@ -349,6 +423,35 @@
                 error =
                     data.error ?? data.message ?? "Unable to start recharge.";
                 isSubmitting = false;
+                return;
+            }
+
+            if (data.status === "checkout" && data.checkout) {
+                try {
+                    // A completed payment navigates away via returnUrl; the
+                    // callback only runs when the sheet closes without that.
+                    const orderId = String(data.orderId);
+                    await openWorldlineCheckout(data.checkout, (statusCode) => {
+                        // Always let the backend decide: a UPI app payment can
+                        // succeed while the sheet reports an abort (0392).
+                        const params = new URLSearchParams({
+                            return: "/view/wallet",
+                            order_id: orderId,
+                        });
+                        if (statusCode !== "0300" && statusCode !== "0398") {
+                            params.set("status", "FAILURE");
+                        }
+                        window.location.assign(`/view/wallet/callback?${params}`);
+                    }, { upiAppButtons: publicEnv.PUBLIC_UPI_APP_BUTTONS === "true" });
+                } catch {
+                    error = "Unable to load the payment window. Check your connection and try again.";
+                    isSubmitting = false;
+                    return;
+                }
+                pendingPayment = setPendingPayment(
+                    data.orderId,
+                    "/view/wallet",
+                );
                 return;
             }
 
@@ -534,51 +637,92 @@
         <section class="mt-6">
             <h2 class="section-label pl-4">Add Money</h2>
 
-            <div class="card mt-2 p-5">
-                <label
-                    for="money_input"
-                    class="flex cursor-text items-center gap-2 rounded-[20px] border border-line bg-canvas px-4 py-3.5 transition-all focus-within:border-primary focus-within:bg-surface focus-within:ring-2 focus-within:ring-primary/15"
-                >
-                    <span
-                        class="text-2xl font-mono font-semibold text-ink-faint"
-                        >₹</span
+            <div class="card mt-2 overflow-hidden">
+                {#if pendingPayment}
+                    <div
+                        class="flex items-start gap-3 border-b border-warning/15 bg-warning-soft px-5 py-4"
+                        role="status"
                     >
-                    <input
-                        id="money_input"
-                        type="text"
-                        inputmode="numeric"
-                        autocomplete="off"
-                        value={amount}
-                        oninput={handleAmountInput}
-                        disabled={isPaymentLocked}
-                        class="w-full bg-transparent text-2xl font-semibold text-ink outline-none font-mono tabular-nums placeholder:text-ink-faint/50 disabled:opacity-50"
-                        placeholder="0"
-                        bind:this={isRechargeInputFocused}
-                    />
-                    {#if amount}
-                        <button
-                            type="button"
-                            aria-label="Clear amount"
-                            tabindex="-1"
-                            onclick={() => (amount = "")}
-                            disabled={isPaymentLocked}
-                            class="grid h-6 w-6 shrink-0 place-items-center rounded-circle bg-line/70 text-ink-muted transition-colors hover:bg-line-strong"
-                        >
-                            <XCloseIcon class="h-3.5 w-3.5" />
-                        </button>
-                    {/if}
-                </label>
+                        <ClockIcon class="mt-0.5 h-4 w-4 shrink-0 text-warning" />
+                        <div class="min-w-0 flex-1">
+                            <p class="text-sm font-semibold text-ink">
+                                Payment still pending
+                            </p>
+                            <p class="mt-1 text-xs leading-relaxed text-ink-muted">
+                                If you closed the payment window or went back,
+                                cancel this attempt to add money again. This
+                                does not reverse a completed payment.
+                            </p>
+                            <button
+                                type="button"
+                                class="mt-3 h-9 rounded-circle bg-surface px-4 text-xs font-semibold text-danger ring-1 ring-inset ring-danger/25 transition-colors hover:bg-danger-soft focus:outline-none focus:ring-2 focus:ring-danger/25"
+                                onclick={cancelPendingTransaction}
+                            >
+                                Cancel this attempt
+                            </button>
+                        </div>
+                    </div>
+                {/if}
 
-                <div class="mt-3 grid grid-cols-4 gap-2">
+                <!-- Amount -->
+                <div class="px-5 pt-6 text-center">
+                    <label
+                        for="money_input"
+                        class="text-xs font-semibold text-ink-faint"
+                    >
+                        Enter amount
+                    </label>
+                    <div class="relative mt-1">
+                        <label
+                            for="money_input"
+                            class="flex cursor-text items-center justify-center py-1 font-mono tabular-nums"
+                        >
+                            <span
+                                class={`mr-1 text-3xl font-medium transition-colors ${amount ? "text-ink" : "text-ink-faint/50"}`}
+                                >₹</span
+                            >
+                            <!-- Width follows the digits so the amount stays centred. -->
+                            <input
+                                id="money_input"
+                                type="text"
+                                inputmode="numeric"
+                                autocomplete="off"
+                                value={amount}
+                                oninput={handleAmountInput}
+                                disabled={isPaymentLocked}
+                                style={`width: ${Math.max(amount.length, 1) + 0.3}ch`}
+                                class="max-w-[75%] bg-transparent text-5xl font-semibold leading-tight text-ink caret-primary outline-none placeholder:text-ink-faint/35 disabled:opacity-50"
+                                placeholder="0"
+                                bind:this={isRechargeInputFocused}
+                            />
+                        </label>
+                        {#if amount && !isPaymentLocked}
+                            <button
+                                type="button"
+                                aria-label="Clear amount"
+                                tabindex="-1"
+                                onclick={() => (amount = "")}
+                                class="absolute top-1/2 right-0 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-circle bg-canvas text-ink-muted ring-1 ring-inset ring-line transition-colors hover:bg-line"
+                            >
+                                <XCloseIcon class="h-3.5 w-3.5" />
+                            </button>
+                        {/if}
+                    </div>
+                </div>
+
+                <!-- Quick amounts -->
+                <div class="mt-4 grid grid-cols-4 gap-2 px-5">
                     {#each [20, 50, 100, 200] as value}
+                        {@const selected = amountValue === value}
                         <button
                             type="button"
                             onclick={() => quickSelect(value)}
                             disabled={isPaymentLocked}
-                            class={`h-9 rounded-circle text-[13px] font-semibold transition-all active:scale-95 disabled:opacity-50 ${
-                                Number(amount) === value
-                                    ? "bg-primary text-white"
-                                    : "bg-primary-soft text-primary-ink hover:bg-primary/15"
+                            aria-pressed={selected}
+                            class={`h-10 rounded-circle font-mono text-[13px] font-semibold tabular-nums ring-1 ring-inset transition-all active:scale-95 disabled:opacity-50 ${
+                                selected
+                                    ? "bg-primary-soft text-primary-ink ring-primary/40"
+                                    : "bg-canvas text-ink ring-line hover:ring-line-strong"
                             }`}
                         >
                             ₹{value}
@@ -586,33 +730,41 @@
                     {/each}
                 </div>
 
-                {#if pendingPayment}
-                    <div
-                        class="mt-4 rounded-[20px] border border-warning/20 bg-warning/10 p-4"
-                        role="status"
-                    >
-                        <p class="text-sm font-semibold text-ink">
-                            Payment still pending
-                        </p>
-                        <p class="mt-1 text-xs leading-relaxed text-ink-muted">
-                            If you closed the payment window or went back,
-                            cancel this attempt to enable Add Money again. This
-                            does not reverse a completed payment.
-                        </p>
-                        <button
-                            type="button"
-                            class="mt-3 h-10 w-full rounded-circle border border-danger/25 bg-surface text-sm font-semibold text-danger transition-colors hover:bg-danger-soft focus:outline-none focus:ring-2 focus:ring-danger/25"
-                            onclick={cancelPendingTransaction}
-                        >
-                            Cancel transaction
-                        </button>
-                    </div>
-                {/if}
-
-                <div class="mt-5 flex flex-col gap-2">
+                <!-- Payment method -->
+                <div class="mt-5 px-5">
                     <button
                         type="button"
-                        class="btn-primary h-12 w-full rounded-circle text-sm"
+                        class="flex w-full items-center gap-3 rounded-[18px] bg-canvas p-3 text-left ring-1 ring-inset ring-line transition-all hover:ring-line-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 active:scale-[0.99] disabled:opacity-50"
+                        onclick={() => (paymentSheetOpen = true)}
+                        disabled={isPaymentLocked}
+                        aria-haspopup="dialog"
+                        aria-label={`Pay with ${selectedMethod.label}. Change payment method`}
+                    >
+                        <span
+                            class="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] bg-surface text-primary-ink ring-1 ring-inset ring-line"
+                        >
+                            <selectedMethod.icon class="h-5 w-5" />
+                        </span>
+                        <span class="min-w-0 flex-1">
+                            <span class="block text-[11px] font-semibold text-ink-faint">
+                                Pay with
+                            </span>
+                            <span class="block truncate text-sm font-semibold text-ink">
+                                {selectedMethod.label}
+                            </span>
+                        </span>
+                        <span class="flex shrink-0 items-center gap-0.5 text-[13px] font-semibold text-primary">
+                            Change
+                            <ChevronRightIcon class="h-4 w-4" />
+                        </span>
+                    </button>
+                </div>
+
+                <!-- Pay -->
+                <div class="px-5 pt-4 pb-5">
+                    <button
+                        type="button"
+                        class="btn-primary h-13 w-full rounded-circle text-[15px]"
                         onclick={rechargeWallet}
                         disabled={isPaymentLocked || !isAmountValid}
                     >
@@ -624,23 +776,29 @@
                             {#if pendingPayment}
                                 Payment pending
                             {:else if isSubmitting}
-                                Starting Payment...
+                                Starting payment...
                             {:else if isAmountValid}
                                 Add ₹{amountValue.toLocaleString("en-IN")}
                             {:else}
-                                Add Money
+                                Add money
                             {/if}
                         </span>
                     </button>
-                </div>
 
-                {#if error || message}
-                    <p
-                        class={`mt-4 text-center text-xs font-medium leading-relaxed ${error ? "text-danger" : "text-success"}`}
-                    >
-                        {error || message}
+                    {#if error || message}
+                        <p
+                            class={`mt-3 text-center text-xs font-medium leading-relaxed ${error ? "text-danger" : "text-success"}`}
+                            role={error ? "alert" : "status"}
+                        >
+                            {error || message}
+                        </p>
+                    {/if}
+
+                    <p class="mt-3 flex items-center justify-center gap-1.5 text-[11px] font-medium text-ink-faint">
+                        <LockIcon class="h-3 w-3" />
+                        Payments secured by Worldline
                     </p>
-                {/if}
+                </div>
             </div>
         </section>
 
@@ -773,3 +931,39 @@
     </div>
 </div>
 
+
+<Sheet
+    bind:open={paymentSheetOpen}
+    title="Payment method"
+    description="Choose how to add money to your wallet."
+>
+    <div class="flex flex-col gap-2 pb-6" role="radiogroup" aria-label="Payment method">
+        {#each PAYMENT_METHODS as method (method.mode)}
+            {@const selected = paymentMode === method.mode}
+            <button
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                class={`flex w-full items-center gap-3.5 rounded-[20px] border p-3.5 text-left transition-colors focus:outline-none focus:ring-2 focus:ring-primary/30 ${
+                    selected
+                        ? "border-primary bg-primary-soft"
+                        : "border-line bg-canvas hover:border-line-strong"
+                }`}
+                onclick={() => choosePaymentMethod(method.mode)}
+            >
+                <span
+                    class={`grid h-11 w-11 shrink-0 place-items-center rounded-[14px] ${selected ? "bg-primary text-white" : "bg-surface text-ink-muted"}`}
+                >
+                    <method.icon class="h-5 w-5" />
+                </span>
+                <span class="min-w-0 flex-1">
+                    <span class="block text-sm font-semibold text-ink">{method.label}</span>
+                    <span class="block truncate text-xs text-ink-muted">{method.hint}</span>
+                </span>
+                {#if selected}
+                    <CheckIcon class="h-5 w-5 shrink-0 text-primary" strokeWidth={2.5} />
+                {/if}
+            </button>
+        {/each}
+    </div>
+</Sheet>

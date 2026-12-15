@@ -40,6 +40,7 @@
 		"fuse.js": "^7.5.0",
 		"jose": "^6.2.18",
 		"jsbarcode": "^3.12.3",
+		"jsqr": "1.4.0",
 		"svelte-sonner": "^1.2.3"
 	}
 }

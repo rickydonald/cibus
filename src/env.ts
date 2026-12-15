@@ -18,4 +18,5 @@ export const variables = defineEnvVars({
 	EATRIGHT_JWT_PUBLIC_KEY: optional,
 	FEEDBACK_READ_KEY: optional,
 	PUBLIC_PASSKEY_AUTOFILL: { ...optional, public: true },
+	PUBLIC_UPI_APP_BUTTONS: { ...optional, public: true },
 });
