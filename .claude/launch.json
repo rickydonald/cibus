@@ -11,6 +11,15 @@
             "port": 5173
         },
         {
+            "name": "cibus-dev-lan",
+            "runtimeExecutable": "sh",
+            "runtimeArgs": [
+                "-c",
+                "NODE_EXTRA_CA_CERTS=\"$HOME/Library/Application Support/mkcert/rootCA.pem\" exec npm run dev -- --host --port 5174 --bypass-lock"
+            ],
+            "port": 5174
+        },
+        {
             "name": "cibus-dev-mock",
             "runtimeExecutable": "env",
             "runtimeArgs": [
