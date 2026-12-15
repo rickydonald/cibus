@@ -28,3 +28,23 @@ Both use a fixed user and canned data. Keep mock servers local.
 The Node deployment (`npm start` or `node build`) ignores `DEV_MODE` and
 keeps authentication enabled. The preview exception uses npm's
 `npm_lifecycle_event=preview` marker, so invoke preview through npm.
+
+## Browser integration tests
+
+After `npm ci`, install Chromium once and run the Playwright suite.
+
+```sh
+npx playwright install chromium
+npm run test:e2e
+```
+
+This builds Cibus and runs the Node adapter on a temporary loopback port.
+The tests use a mobile Chromium viewport, a local Foodcourt simulator with
+ephemeral signing keys, and a simulated Worldline sheet. No backend credentials
+or running dev server are required. The search recovery test intentionally
+produces a "Menu offline" 503 in the server log.
+
+To rerun one scenario against the existing build, use
+`npx playwright test -g "stock change"`. Rebuild after changing application
+code. Playwright saves failure traces under `test-results/`. Open a trace
+with `npx playwright show-trace <path-to-trace.zip>`.
