@@ -75,10 +75,18 @@ export async function openWorldlineCheckout(
         ? watchUpiQrForApps(String(checkout.totalamount ?? ""), platform, () => finish("0392"))
         : null;
 
+    // Saved cards/UPI need the consumerId the backend signed into the token.
+    const expressPay = typeof checkout.consumerId === "string" && checkout.consumerId !== "";
     pnCheckout({
-        features: { enableAbortResponse: true, showPGResponseMsg: false },
+        features: {
+            enableAbortResponse: true,
+            showPGResponseMsg: false,
+            enableExpressPay: expressPay,
+            enableInstrumentDeRegistration: expressPay,
+        },
         consumerData: {
             ...checkout,
+            merchantLogoUrl: new URL("/icons/192.png", window.location.origin).href,
             paymentMode: upiCheckoutMode(checkout.paymentMode, navigator.userAgent, platform !== null),
             responseHandler(res: { paymentMethod?: { paymentTransaction?: { statusCode?: string } } }) {
                 finish(res?.paymentMethod?.paymentTransaction?.statusCode ?? null);

@@ -12,7 +12,7 @@
         ListIcon,
         LockIcon,
         MinusIcon,
-                RotateCcwIcon,
+        RotateCcwIcon,
         SmartphoneIcon,
     } from "@lucide/svelte";
     import { XCloseIcon } from "@untitled-theme/icons-svelte";
@@ -54,10 +54,30 @@
         hint: string;
         icon: typeof SmartphoneIcon;
     }[] = [
-        { mode: "UPI", label: "UPI", hint: "Google Pay, PhonePe and more", icon: SmartphoneIcon },
-        { mode: "cards", label: "Debit or credit card", hint: "Visa, Mastercard, RuPay", icon: CreditCardIcon },
-        { mode: "netBanking", label: "Net banking", hint: "Pay from your bank account", icon: LandmarkIcon },
-        { mode: "gateway", label: "Payment gateway", hint: "Continue on Worldline's page with all options", icon: GlobeIcon },
+        {
+            mode: "UPI",
+            label: "UPI",
+            hint: "Google Pay, PhonePe and more",
+            icon: SmartphoneIcon,
+        },
+        {
+            mode: "netBanking",
+            label: "Net banking",
+            hint: "Pay from your bank account",
+            icon: LandmarkIcon,
+        },
+        {
+            mode: "cards",
+            label: "Debit or credit card",
+            hint: "Visa, Mastercard, RuPay",
+            icon: CreditCardIcon,
+        },
+        {
+            mode: "gateway",
+            label: "Payment gateway",
+            hint: "Continue on Worldline's page with all options",
+            icon: GlobeIcon,
+        },
     ];
 
     type WalletTransaction = {
@@ -83,7 +103,8 @@
     let paymentMode = $state<PaymentChoice>("UPI");
     let paymentSheetOpen = $state(false);
     const selectedMethod = $derived(
-        PAYMENT_METHODS.find((method) => method.mode === paymentMode) ?? PAYMENT_METHODS[0],
+        PAYMENT_METHODS.find((method) => method.mode === paymentMode) ??
+            PAYMENT_METHODS[0],
     );
 
     function choosePaymentMethod(mode: PaymentChoice) {
@@ -301,11 +322,14 @@
         const yesterday = new Date();
         yesterday.setDate(today.getDate() - 1);
         if (date.toDateString() === today.toDateString()) return "Today";
-        if (date.toDateString() === yesterday.toDateString()) return "Yesterday";
+        if (date.toDateString() === yesterday.toDateString())
+            return "Yesterday";
         return new Intl.DateTimeFormat("en-IN", {
             day: "numeric",
             month: "short",
-            ...(date.getFullYear() !== today.getFullYear() && { year: "numeric" }),
+            ...(date.getFullYear() !== today.getFullYear() && {
+                year: "numeric",
+            }),
         }).format(date);
     }
 
@@ -320,7 +344,13 @@
         for (const tx of transactions) {
             const match = DAY_PATTERN.exec(tx.date ?? "");
             const label = match
-                ? dayLabel(new Date(Number(match[3]), Number(match[2]) - 1, Number(match[1])))
+                ? dayLabel(
+                      new Date(
+                          Number(match[3]),
+                          Number(match[2]) - 1,
+                          Number(match[1]),
+                      ),
+                  )
                 : "Earlier";
             const last = groups[groups.length - 1];
             if (last?.label === label) last.items.push(tx);
@@ -412,7 +442,8 @@
                 body: JSON.stringify({
                     amount: depositAmount,
                     confirmAmount: depositAmount,
-                    paymentMode: paymentMode === "gateway" ? undefined : paymentMode,
+                    paymentMode:
+                        paymentMode === "gateway" ? undefined : paymentMode,
                 }),
             });
             const data = await response.json();
@@ -431,20 +462,33 @@
                     // A completed payment navigates away via returnUrl; the
                     // callback only runs when the sheet closes without that.
                     const orderId = String(data.orderId);
-                    await openWorldlineCheckout(data.checkout, (statusCode) => {
-                        // Always let the backend decide: a UPI app payment can
-                        // succeed while the sheet reports an abort (0392).
-                        const params = new URLSearchParams({
-                            return: "/view/wallet",
-                            order_id: orderId,
-                        });
-                        if (statusCode !== "0300" && statusCode !== "0398") {
-                            params.set("status", "FAILURE");
-                        }
-                        window.location.assign(`/view/wallet/callback?${params}`);
-                    }, { upiAppButtons: publicEnv.PUBLIC_UPI_APP_BUTTONS === "true" });
+                    await openWorldlineCheckout(
+                        data.checkout,
+                        (statusCode) => {
+                            // Always let the backend decide: a UPI app payment can
+                            // succeed while the sheet reports an abort (0392).
+                            const params = new URLSearchParams({
+                                return: "/view/wallet",
+                                order_id: orderId,
+                            });
+                            if (
+                                statusCode !== "0300" &&
+                                statusCode !== "0398"
+                            ) {
+                                params.set("status", "FAILURE");
+                            }
+                            window.location.assign(
+                                `/view/wallet/callback?${params}`,
+                            );
+                        },
+                        {
+                            upiAppButtons:
+                                publicEnv.PUBLIC_UPI_APP_BUTTONS === "true",
+                        },
+                    );
                 } catch {
-                    error = "Unable to load the payment window. Check your connection and try again.";
+                    error =
+                        "Unable to load the payment window. Check your connection and try again.";
                     isSubmitting = false;
                     return;
                 }
@@ -566,7 +610,9 @@
 
 <div class="min-h-screen pt-(--safe-area-inset-top) text-ink antialiased">
     <div class="px-safe max-w-md mx-auto pt-5 lg:max-w-lg">
-        <h1 class="flex h-10 items-center justify-center text-[17px] font-semibold tracking-tight text-ink">
+        <h1
+            class="flex h-10 items-center justify-center text-[17px] font-semibold tracking-tight text-ink"
+        >
             Eat Right <span class="ml-1 text-ink-faint/70">Wallet</span>
         </h1>
 
@@ -598,15 +644,15 @@
                     <div
                         class="mt-3 flex items-baseline font-mono tabular-nums"
                     >
-                        <span class="mr-1.5 text-2xl font-medium text-white/50"
-                            >₹</span
-                        >
+                        <span class="mr-1.5 text-2xl font-medium text-white/50">
+                            ₹
+                        </span>
                         <h1 class="text-[52px] font-medium leading-none">
                             {formatMain(displayBalance.main)}
                         </h1>
-                        <span class="text-xl font-medium text-white/40"
-                            >.{displayBalance.decimal}</span
-                        >
+                        <span class="text-xl font-medium text-white/40">
+                            .{displayBalance.decimal}
+                        </span>
                     </div>
                 {/if}
 
@@ -643,12 +689,16 @@
                         class="flex items-start gap-3 border-b border-warning/15 bg-warning-soft px-5 py-4"
                         role="status"
                     >
-                        <ClockIcon class="mt-0.5 h-4 w-4 shrink-0 text-warning" />
+                        <ClockIcon
+                            class="mt-0.5 h-4 w-4 shrink-0 text-warning"
+                        />
                         <div class="min-w-0 flex-1">
                             <p class="text-sm font-semibold text-ink">
                                 Payment still pending
                             </p>
-                            <p class="mt-1 text-xs leading-relaxed text-ink-muted">
+                            <p
+                                class="mt-1 text-xs leading-relaxed text-ink-muted"
+                            >
                                 If you closed the payment window or went back,
                                 cancel this attempt to add money again. This
                                 does not reverse a completed payment.
@@ -679,8 +729,9 @@
                         >
                             <span
                                 class={`mr-1 text-3xl font-medium transition-colors ${amount ? "text-ink" : "text-ink-faint/50"}`}
-                                >₹</span
                             >
+                                ₹
+                            </span>
                             <!-- Width follows the digits so the amount stays centred. -->
                             <input
                                 id="money_input"
@@ -746,14 +797,20 @@
                             <selectedMethod.icon class="h-5 w-5" />
                         </span>
                         <span class="min-w-0 flex-1">
-                            <span class="block text-[11px] font-semibold text-ink-faint">
+                            <span
+                                class="block text-[11px] font-semibold text-ink-faint"
+                            >
                                 Pay with
                             </span>
-                            <span class="block truncate text-sm font-semibold text-ink">
+                            <span
+                                class="block truncate text-sm font-semibold text-ink"
+                            >
                                 {selectedMethod.label}
                             </span>
                         </span>
-                        <span class="flex shrink-0 items-center gap-0.5 text-[13px] font-semibold text-primary">
+                        <span
+                            class="flex shrink-0 items-center gap-0.5 text-[13px] font-semibold text-primary"
+                        >
                             Change
                             <ChevronRightIcon class="h-4 w-4" />
                         </span>
@@ -794,7 +851,9 @@
                         </p>
                     {/if}
 
-                    <p class="mt-3 flex items-center justify-center gap-1.5 text-[11px] font-medium text-ink-faint">
+                    <p
+                        class="mt-3 flex items-center justify-center gap-1.5 text-[11px] font-medium text-ink-faint"
+                    >
                         <LockIcon class="h-3 w-3" />
                         Payments secured by Worldline
                     </p>
@@ -834,9 +893,7 @@
                 <div class="card mt-2 overflow-hidden">
                     {#each Array(3) as _, i}
                         {#if i > 0}
-                            <div
-                                class="ml-17 border-t border-line/60"
-                            ></div>
+                            <div class="ml-17 border-t border-line/60"></div>
                         {/if}
                         <div class="flex items-center gap-3.5 p-4">
                             <div
@@ -862,7 +919,9 @@
             {:else}
                 {#each transactionGroups as group}
                     {#if group.label}
-                        <h3 class="mt-3 pl-4 text-xs font-semibold text-ink-muted">
+                        <h3
+                            class="mt-3 pl-4 text-xs font-semibold text-ink-muted"
+                        >
                             {group.label}
                         </h3>
                     {/if}
@@ -872,7 +931,9 @@
                             {@const parsedBalance = splitPrice(tx.balance)}
                             {@const visual = txVisual(tx)}
                             {#if i > 0}
-                                <div class="ml-17 border-t border-line/60"></div>
+                                <div
+                                    class="ml-17 border-t border-line/60"
+                                ></div>
                             {/if}
                             <article class="flex items-center gap-3.5 p-4">
                                 <span
@@ -890,7 +951,9 @@
                                     <p
                                         class="mt-0.5 text-[11px] font-medium text-ink-faint"
                                     >
-                                        {groupByDay ? transactionTime(tx) : tx.date}
+                                        {groupByDay
+                                            ? transactionTime(tx)
+                                            : tx.date}
                                     </p>
                                 </div>
 
@@ -931,13 +994,16 @@
     </div>
 </div>
 
-
 <Sheet
     bind:open={paymentSheetOpen}
     title="Payment method"
     description="Choose how to add money to your wallet."
 >
-    <div class="flex flex-col gap-2 pb-6" role="radiogroup" aria-label="Payment method">
+    <div
+        class="flex flex-col gap-2 pb-6"
+        role="radiogroup"
+        aria-label="Payment method"
+    >
         {#each PAYMENT_METHODS as method (method.mode)}
             {@const selected = paymentMode === method.mode}
             <button
@@ -957,11 +1023,18 @@
                     <method.icon class="h-5 w-5" />
                 </span>
                 <span class="min-w-0 flex-1">
-                    <span class="block text-sm font-semibold text-ink">{method.label}</span>
-                    <span class="block truncate text-xs text-ink-muted">{method.hint}</span>
+                    <span class="block text-sm font-semibold text-ink">
+                        {method.label}
+                    </span>
+                    <span class="block truncate text-xs text-ink-muted">
+                        {method.hint}
+                    </span>
                 </span>
                 {#if selected}
-                    <CheckIcon class="h-5 w-5 shrink-0 text-primary" strokeWidth={2.5} />
+                    <CheckIcon
+                        class="h-5 w-5 shrink-0 text-primary"
+                        strokeWidth={2.5}
+                    />
                 {/if}
             </button>
         {/each}
