@@ -1,11 +1,11 @@
 type VisibilityPollerOptions = {
-    intervalMs: number;
-    poll: () => Promise<void>;
+    intervalMs: number | (() => number | null);
+    poll: (manual: boolean) => Promise<void>;
     shouldPoll?: () => boolean;
 };
 
 export type VisibilityPoller = {
-    refresh: () => Promise<void>;
+    refresh: (manual?: boolean) => Promise<void>;
     stop: () => void;
 };
 
@@ -30,9 +30,11 @@ export function createVisibilityPoller({
         timer = undefined;
     }
 
-    function schedule(delay = intervalMs) {
+    const interval = () => typeof intervalMs === "function" ? intervalMs() : intervalMs;
+
+    function schedule(delay = interval()) {
         clearTimer();
-        if (stopped || document.hidden || !navigator.onLine) return;
+        if (stopped || delay === null || document.hidden || !navigator.onLine) return;
         timer = setTimeout(() => void run(false), Math.max(delay, 0));
     }
 
@@ -45,7 +47,8 @@ export function createVisibilityPoller({
             return;
         }
 
-        running = poll()
+        clearTimer();
+        running = poll(force)
             .catch(() => {
                 // The caller owns its UI error state. Keeping the scheduler
                 // alive lets a transient network issue recover automatically.
@@ -60,11 +63,13 @@ export function createVisibilityPoller({
 
     function refreshIfStale() {
         if (stopped || document.hidden || !navigator.onLine) return;
+        const delay = interval();
+        if (delay === null) return;
         const elapsed = Date.now() - lastFinishedAt;
-        if (elapsed >= intervalMs && shouldPoll()) {
+        if (elapsed >= delay && shouldPoll()) {
             void run(false);
         } else {
-            schedule(intervalMs - elapsed);
+            schedule(delay - elapsed);
         }
     }
 
@@ -77,7 +82,7 @@ export function createVisibilityPoller({
     }
 
     function handleOnline() {
-        if (shouldPoll()) void run(false);
+        if (interval() !== null && shouldPoll()) void run(false);
     }
 
     document.addEventListener("visibilitychange", handleVisibilityChange);
@@ -86,7 +91,7 @@ export function createVisibilityPoller({
     schedule();
 
     return {
-        refresh: () => run(true),
+        refresh: (manual = true) => run(manual),
         stop: () => {
             stopped = true;
             clearTimer();

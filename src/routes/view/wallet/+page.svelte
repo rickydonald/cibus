@@ -29,12 +29,16 @@
         getPaymentStatus,
         readEatRightResponse,
     } from "#lib/client/eatright-client.ts";
+    import { startWalletRecharge } from "#lib/client/payment-lock.ts";
+    import { samePaymentAmount } from "#lib/client/upi-app-links.ts";
+    import { pollPayment } from "#lib/client/payment-poller.ts";
     import { toast } from "svelte-sonner";
     import Spinner from "#lib/components/custom/Spinner.svelte";
     import SafeTopBar from "#lib/components/custom/SafeTopBar.svelte";
     import {
         clearPendingPayment,
         getPendingPayment,
+        pendingPaymentChanged,
         setPendingPayment,
         type PendingPayment,
     } from "#lib/client/pending-payment.ts";
@@ -196,49 +200,55 @@
     );
     const isPaymentLocked = $derived(isSubmitting || pendingPayment !== null);
 
-    function syncPendingPayment() {
-        pendingPayment = getPendingPayment();
-        // Browser back/forward cache restores isSubmitting=true from the page
-        // that left for the gateway. The persisted record now owns the lock.
-        isSubmitting = false;
-        if (pendingPayment) void checkPendingPayment(pendingPayment.orderId);
-    }
+    let disposeCheckout: (() => void) | undefined;
+    let destroyed = false;
+    let initiation: AbortController | undefined;
+    let online = $state(true);
+    let checking = $state(false);
+    let otherTab = $state(false);
+    let recovery: ReturnType<typeof pollPayment> | undefined;
+    let recoveryExhausted = $state(false);
 
-    // iOS can reload this tab while the user pays in a UPI app, losing the
-    // Checkout sheet's result, so ask the backend (which asks Worldline).
-    let isCheckingPending = false;
-    async function checkPendingPayment(orderId: string) {
-        if (isCheckingPending) return;
-        isCheckingPending = true;
-        try {
-            const result = await getPaymentStatus(orderId);
-            if (!result?.ok) return;
-            const data = result.data;
-            const current = getPendingPayment();
-            if (current?.orderId !== orderId) {
-                // Settled elsewhere (callback page, another tab) or replaced.
-                pendingPayment = current;
+    function syncPendingPayment(passive = false) {
+        recovery?.stop();
+        recovery = undefined;
+        recoveryExhausted = false;
+        const previous = pendingPayment;
+        pendingPayment = getPendingPayment();
+        otherTab = passive && !!pendingPayment;
+        if (previous && previous.orderId !== pendingPayment?.orderId) {
+            disposeCheckout?.();
+            isSubmitting = false;
+            void loadWallet();
+        }
+        if (!pendingPayment || passive) return;
+        isSubmitting = false;
+        // Recover in place, even if the browser couldn't persist a callback visit.
+        const { orderId } = pendingPayment;
+        recovery = pollPayment(orderId, (signal) => getPaymentStatus(orderId, signal), (data, exhausted) => {
+            recoveryExhausted = exhausted;
+            if (getPendingPayment()?.orderId !== orderId) {
+                syncPendingPayment(true);
                 return;
             }
+            if (data.status !== "SUCCESS" && data.status !== "FAILURE") return;
+            clearPendingPayment(orderId);
+            pendingPayment = null;
             if (data.status === "SUCCESS") {
-                clearPendingPayment();
-                pendingPayment = null;
                 message = "Payment completed successfully!";
                 toast.success(message, { duration: 3000 });
-                await loadWallet();
-            } else if (data.status === "FAILURE") {
-                clearPendingPayment();
-                pendingPayment = null;
+                void loadWallet();
+            } else {
+                toast.error("Payment failed.");
             }
-        } catch {
-            // Offline or backend down: keep the pending lock and its cancel button.
-        } finally {
-            isCheckingPending = false;
-        }
+        }, (active) => checking = active);
     }
 
     function cancelPendingTransaction() {
-        clearPendingPayment();
+        if (!pendingPayment) return;
+        recovery?.stop();
+        disposeCheckout?.();
+        clearPendingPayment(pendingPayment.orderId);
         pendingPayment = null;
         isSubmitting = false;
         error = "";
@@ -253,13 +263,16 @@
         );
     }
 
-    async function loadWallet(options: { preserveError?: boolean } = {}) {
+    // A successful status check can refresh the balance during the initial load.
+    let walletLoad = 0;
+    async function loadWallet() {
+        const load = ++walletLoad;
         isLoading = true;
-        if (!options.preserveError) error = "";
+        error = "";
 
         try {
             const [account, wallet] = await Promise.all([getAccountSummary(), fetchWalletPage(1)]);
-            if (!account || !wallet) return;
+            if (load !== walletLoad || !account || !wallet) return;
             if (!account.ok) {
                 error = account.error;
                 return;
@@ -275,9 +288,9 @@
                 profile;
             ({ transactions, transactionPage, hasMoreTransactions } = walletPage(wallet.data, 1));
         } catch {
-            error = "Unable to load wallet.";
+            if (load === walletLoad) error = "Unable to load wallet.";
         } finally {
-            isLoading = false;
+            if (load === walletLoad) isLoading = false;
         }
     }
 
@@ -305,82 +318,109 @@
     }
 
     async function rechargeWallet() {
+        if (destroyed || isSubmitting) return;
         message = "";
         error = rechargeError(amount, pendingPayment !== null);
         if (error) return;
 
         isSubmitting = true;
         try {
-            const response = await fetchEatRight("/api/v1/wallet", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(rechargeRequest(amountValue, paymentMode)),
-            });
-            const result = await readEatRightResponse<RechargeResponse>(response, "Unable to start recharge.");
-            if (!result?.ok) {
-                error = result?.error ?? "";
+            if (!(await startWalletRecharge(submitRecharge)) && !destroyed) {
+                syncPendingPayment(true);
                 isSubmitting = false;
-                return;
+                error = "Another recharge is already in progress. Check its status before trying again.";
             }
-            const data = result.data;
-
-            if (data.status === "checkout" && data.checkout) {
-                try {
-                    // A completed payment navigates away via returnUrl; the
-                    // callback only runs when the sheet closes without that.
-                    const orderId = String(data.orderId);
-                    await openWorldlineCheckout(
-                        data.checkout,
-                        (statusCode) => {
-                            window.location.assign(checkoutReturnUrl(orderId, statusCode));
-                        },
-                        {
-                            upiAppButtons:
-                                publicEnv.PUBLIC_UPI_APP_BUTTONS === "true",
-                        },
-                    );
-                } catch {
-                    error =
-                        "Unable to load the payment window. Check your connection and try again.";
-                    isSubmitting = false;
-                    return;
-                }
-                pendingPayment = setPendingPayment(
-                    data.orderId,
-                    "/view/wallet",
-                );
-                return;
-            }
-
-            if (data.status === "redirect" && data.url) {
-                if (data.orderId) {
-                    pendingPayment = setPendingPayment(
-                        data.orderId,
-                        "/view/wallet",
-                    );
-                }
-                window.location.assign(data.url);
-                return;
-            }
-
-            if (data.status === "success") {
-                message = data.message ?? "Recharge updated.";
-                amount = "";
-                isSubmitting = false;
-                toast.success(message, { duration: 3000 });
-                await loadWallet();
-                return;
-            }
-
-            error = data.message ?? "Unable to start recharge.";
-            isSubmitting = false;
         } catch {
             error = "Unable to reach EatRight wallet.";
             isSubmitting = false;
         }
     }
 
-    onMount(async () => {
+    async function submitRecharge() {
+        if (destroyed) return;
+        initiation = typeof AbortController === "undefined" ? undefined : new AbortController();
+        const response = await fetchEatRight("/api/v1/wallet", {
+            method: "POST",
+            signal: initiation?.signal,
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(rechargeRequest(amountValue, paymentMode)),
+        });
+        if (destroyed) return;
+        const result = await readEatRightResponse<RechargeResponse>(response, "Unable to start recharge.");
+        if (destroyed) return;
+        if (!result?.ok) {
+            error = result?.error ?? "";
+            isSubmitting = false;
+            return;
+        }
+        const data = result.data;
+
+        if ((data.status === "checkout" || data.status === "redirect") &&
+            (!data.orderId?.trim() || getPendingPayment())) {
+            syncPendingPayment(true);
+            error = "Unable to start a new payment. Check your wallet before trying again.";
+            isSubmitting = false;
+            return;
+        }
+
+        if (data.status === "checkout" && data.checkout) {
+            if (!samePaymentAmount(String(data.checkout.totalamount), String(amountValue))) {
+                error = "The checkout amount does not match your recharge. Payment stopped.";
+                isSubmitting = false;
+                return;
+            }
+            pendingPayment = setPendingPayment(data.orderId, "/view/wallet");
+            const orderId = data.orderId;
+            const isActive = () => !destroyed && getPendingPayment()?.orderId === orderId;
+            try {
+                // Verify on sheet close or iOS return if Worldline hasn't redirected.
+                disposeCheckout = await openWorldlineCheckout(
+                    data.checkout,
+                    () => {
+                        if (isActive()) window.location.assign(checkoutReturnUrl(orderId));
+                    },
+                    {
+                        isActive,
+                        upiAppButtons:
+                            publicEnv.PUBLIC_UPI_APP_BUTTONS === "true",
+                    },
+                );
+                if (!isActive()) {
+                    disposeCheckout();
+                    return;
+                }
+            } catch {
+                if (!isActive()) return;
+                clearPendingPayment(orderId);
+                pendingPayment = null;
+                error =
+                    "Unable to load the payment window. Check your connection and try again.";
+                isSubmitting = false;
+                return;
+            }
+            return;
+        }
+
+        if (data.status === "redirect" && data.url) {
+            pendingPayment = setPendingPayment(data.orderId, "/view/wallet");
+            window.location.assign(data.url);
+            return;
+        }
+
+        if (data.status === "success") {
+            message = data.message ?? "Recharge updated.";
+            amount = "";
+            isSubmitting = false;
+            toast.success(message, { duration: 3000 });
+            await loadWallet();
+            return;
+        }
+
+        error = data.message ?? "Unable to start recharge.";
+        isSubmitting = false;
+    }
+
+    onMount(() => {
         try {
             groupByDay = localStorage.getItem(GROUP_BY_DAY_KEY) !== "0";
         } catch {
@@ -388,51 +428,31 @@
         }
         profile = getCachedEatRightProfile();
         const params = new URLSearchParams(window.location.search);
-        const payment = params.get("payment");
-        const paymentMessage = params.get("payment_message");
+        // Older callbacks passed their result in the URL. Verify it on the callback page.
         const orderId = params.get("order_id");
-
-        let verifiedStatus: string | null = null;
-        if (orderId) {
-            try {
-                const result = await getPaymentStatus(orderId);
-                if (!result) return;
-                if (result.ok) verifiedStatus = result.data.status ?? null;
-            } catch {
-                error = "Unable to verify the returned payment.";
-            }
+        if (params.has("payment") && orderId) {
+            window.location.replace(checkoutReturnUrl(orderId));
+            return;
         }
-
-        if (payment === "success" && verifiedStatus === "SUCCESS") {
-            clearPendingPayment();
-            pendingPayment = null;
-            message = paymentMessage || "Payment completed successfully!";
-            toast.success(message, { duration: 3000 });
-            amount = "";
-        } else if (payment) {
-            clearPendingPayment();
-            pendingPayment = null;
-            error = paymentMessage || "Payment failed or was cancelled.";
-            toast.error(error, { duration: 3000 });
-        }
-
-        if (payment) {
-            history.replaceState({}, "", window.location.pathname);
-        }
-        await loadWallet({
-            preserveError:
-                !!payment &&
-                !(payment === "success" && verifiedStatus === "SUCCESS"),
-        });
-    });
-
-    onMount(() => {
+        void loadWallet();
         syncPendingPayment();
-        window.addEventListener("pageshow", syncPendingPayment);
-        window.addEventListener("storage", syncPendingPayment);
+
+        function restore(event: PageTransitionEvent) {
+            if (event.persisted) syncPendingPayment();
+        }
+        function storageChanged(event: StorageEvent) {
+            // Another tab owns verification. Mirror its lock without navigating.
+            if (pendingPaymentChanged(event, pendingPayment?.orderId)) syncPendingPayment(true);
+        }
+        window.addEventListener("pageshow", restore);
+        window.addEventListener("storage", storageChanged);
         return () => {
-            window.removeEventListener("pageshow", syncPendingPayment);
-            window.removeEventListener("storage", syncPendingPayment);
+            destroyed = true;
+            initiation?.abort();
+            disposeCheckout?.();
+            window.removeEventListener("pageshow", restore);
+            window.removeEventListener("storage", storageChanged);
+            recovery?.stop();
         };
     });
 
@@ -456,6 +476,8 @@
         getShortAmount();
     });
 </script>
+
+<svelte:window bind:online />
 
 <SafeTopBar tone="canvas" />
 
@@ -550,17 +572,43 @@
                             <p
                                 class="mt-1 text-xs leading-relaxed text-ink-muted"
                             >
-                                If you closed the payment window or went back,
-                                cancel this attempt to add money again. This
-                                does not reverse a completed payment.
+                                {#if otherTab}
+                                    A payment started in another tab. Finish it there or check its status here.
+                                {:else if recoveryExhausted}
+                                    Automatic checks have ended. Check the payment status before paying again.
+                                {:else}
+                                    If you already paid, wait for confirmation before trying again.
+                                {/if}
+                                {#if !otherTab}Cancelling here won't reverse a payment.{/if}
                             </p>
-                            <button
-                                type="button"
-                                class="mt-3 h-9 rounded-circle bg-surface px-4 text-xs font-semibold text-danger ring-1 ring-inset ring-danger/25 transition-colors hover:bg-danger-soft focus:outline-none focus:ring-2 focus:ring-danger/25"
-                                onclick={cancelPendingTransaction}
-                            >
-                                Cancel this attempt
-                            </button>
+                            {#if otherTab}
+                                <button type="button" class="mt-3 h-9 rounded-circle bg-surface px-4 text-xs font-semibold text-primary-ink"
+                                    disabled={!online}
+                                    onclick={() => {
+                                        syncPendingPayment();
+                                        void recovery?.refresh();
+                                    }}>
+                                    {online ? "Check status here" : "Offline — reconnect to check"}
+                                </button>
+                            {:else}
+                                {#if recoveryExhausted}
+                                    <button
+                                        type="button"
+                                        class="mt-3 h-9 rounded-circle bg-surface px-4 text-xs font-semibold text-primary-ink"
+                                        disabled={!online || checking}
+                                        onclick={() => recovery?.refresh()}
+                                    >
+                                        {!online ? "Offline — reconnect to check" : checking ? "Checking…" : "Check again"}
+                                    </button>
+                                {/if}
+                                <button
+                                    type="button"
+                                    class="mt-3 h-9 rounded-circle bg-surface px-4 text-xs font-semibold text-danger ring-1 ring-inset ring-danger/25 transition-colors hover:bg-danger-soft focus:outline-none focus:ring-2 focus:ring-danger/25"
+                                    onclick={cancelPendingTransaction}
+                                >
+                                    Cancel this attempt
+                                </button>
+                            {/if}
                         </div>
                     </div>
                 {/if}

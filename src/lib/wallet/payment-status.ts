@@ -1,16 +1,12 @@
 /**
- * Outcome the payment callback page shows. The backend decides; the gateway's
- * FAILURE hint only counts once the caller's grace polls are used up, because
- * a UPI payment can settle seconds after the Checkout sheet closes.
+ * Outcome the payment callback page shows. Only the backend (which asks
+ * Worldline) decides: a closed or cancelled sheet is not proof, because a UPI
+ * payment approved in the app can settle after the sheet reports an abort.
  */
-export function walletPaymentOutcome(
-    backendStatus: unknown,
-    gatewayStatus: string,
-    pollsLeft: boolean,
-): "success" | "failed" | "pending" {
+export function walletPaymentOutcome(backendStatus: unknown): "success" | "failed" | "pending" {
     if (backendStatus === "SUCCESS") return "success";
     if (backendStatus === "FAILURE") return "failed";
-    return gatewayStatus === "FAILURE" && !pollsLeft ? "failed" : "pending";
+    return "pending";
 }
 
 export type PaymentStatus = {
@@ -19,9 +15,7 @@ export type PaymentStatus = {
     transaction?: { amount?: number | string };
 };
 
-export function checkoutReturnUrl(orderId: string, statusCode: string | null) {
+export function checkoutReturnUrl(orderId: string) {
     const params = new URLSearchParams({ return: "/view/wallet", order_id: orderId });
-    // A closed sheet is a hint. Only the backend can confirm payment.
-    if (statusCode !== "0300" && statusCode !== "0398") params.set("status", "FAILURE");
     return `/view/wallet/callback?${params}`;
 }

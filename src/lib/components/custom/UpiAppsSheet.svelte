@@ -92,14 +92,16 @@
         links,
         upiUri,
         amount,
+        onHandoff,
         onSave,
-        onCancel,
+        onDismiss,
     }: {
         links: UpiAppLink[];
         upiUri: string;
         amount: string;
-        onSave: () => Promise<boolean>;
-        onCancel: () => void;
+        onHandoff: () => void;
+        onSave?: () => Promise<boolean>;
+        onDismiss: () => void;
     } = $props();
 
     let minimised = $state(false);
@@ -112,16 +114,27 @@
     });
 
     function open(href: string) {
+        onHandoff();
         window.location.href = href;
     }
 
     function save() {
-        void onSave().then((ok) => {
-            if (ok) saved = true;
+        void onSave?.().then((ok) => {
+            if (ok) {
+                saved = true;
+                onHandoff();
+            }
         });
     }
 </script>
 
+{#if !links.length}
+    <div id="cibus-upi-apps" class="invalid-qr" role="alert">
+        <strong>Unable to verify the QR payment amount</strong>
+        <p>Do not pay with this code. Close checkout and check your wallet before trying again.</p>
+        <button type="button" class="cancel" use:tap={onDismiss}>Close checkout</button>
+    </div>
+{:else}
 <div id="cibus-upi-apps" role="dialog" aria-label="Pay with a UPI app" in:sheet out:sheet={{ out: true }}>
     <button
         type="button"
@@ -186,12 +199,21 @@
                 </button>
             </div>
 
-            <button type="button" class="cancel" use:tap={onCancel}>Cancel payment</button>
+            <button type="button" class="cancel" use:tap={onDismiss}>Cancel payment</button>
         </div>
     {/if}
 </div>
+{/if}
 
 <style>
+    #cibus-upi-apps.invalid-qr {
+        top: 0;
+        display: grid;
+        align-content: center;
+        gap: 12px;
+        text-align: center;
+        border-radius: 0;
+    }
     #cibus-upi-apps {
         position: fixed;
         left: 0;

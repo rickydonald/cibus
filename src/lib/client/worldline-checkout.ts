@@ -3,7 +3,7 @@
 const JQUERY_URL = "https://www.paynimo.com/paynimocheckout/client/lib/jquery.min.js";
 const CHECKOUT_URL = "https://www.paynimo.com/paynimocheckout/server/lib/checkout.js";
 
-import { isAndroidDevice, isIosDevice, upiAppLinks, type UpiAppLink, type UpiPlatform } from "./upi-app-links.ts";
+import { isAndroidDevice, isIosDevice, upiAppLinks, watchUpiReturn, type UpiAppLink, type UpiPlatform } from "./upi-app-links.ts";
 
 type PnCheckout = (request: Record<string, unknown>) => void;
 type CheckoutWindow = Window & { $?: { pnCheckout?: PnCheckout } };
@@ -53,52 +53,66 @@ function upiPlatform(): UpiPlatform | null {
  */
 export async function openWorldlineCheckout(
     checkout: Record<string, unknown>,
-    onClose: (statusCode: string | null) => void,
-    options: { upiAppButtons?: boolean } = {},
-): Promise<void> {
+    onClose: () => void,
+    options: { upiAppButtons?: boolean; isActive?: () => boolean } = {},
+): Promise<() => void> {
     await loadScript(JQUERY_URL);
+    if (options.isActive?.() === false) return () => {};
     await loadScript(CHECKOUT_URL);
+    if (options.isActive?.() === false) return () => {};
     const pnCheckout = (window as CheckoutWindow).$?.pnCheckout;
     if (typeof pnCheckout !== "function") throw new Error("Worldline Checkout is unavailable");
 
     let closed = false;
-    const finish = (statusCode: string | null) => {
+    const platform = options.upiAppButtons && checkout.paymentMode === "UPI" ? upiPlatform() : null;
+    // The QR and sheet can disappear while the user is still in their UPI app.
+    let stopReturn: (() => void) | undefined;
+    function onHandoff() {
+        if (!closed && platform === "ios" && !stopReturn) stopReturn = watchUpiReturn(finish);
+    }
+    function dispose() {
         if (closed) return;
         closed = true;
-        if (stopUpiApps) stopUpiApps();
-        onClose(statusCode);
-    };
-    // Cancel from our panel reports an abort; the callback page still asks the
-    // backend, so a payment already approved in the app gets credited.
-    const platform = options.upiAppButtons && checkout.paymentMode === "UPI" ? upiPlatform() : null;
+        stopReturn?.();
+        stopUpiApps?.();
+    }
+    function finish() {
+        if (closed) return;
+        dispose();
+        onClose();
+    }
     const stopUpiApps = platform
-        ? watchUpiQrForApps(String(checkout.totalamount ?? ""), platform, () => finish("0392"))
+        ? watchUpiQrForApps(String(checkout.totalamount ?? ""), platform, onHandoff, finish)
         : null;
 
     // Saved cards/UPI need the consumerId the backend signed into the token.
     const expressPay = typeof checkout.consumerId === "string" && checkout.consumerId !== "";
-    pnCheckout({
-        features: {
-            enableAbortResponse: true,
-            showPGResponseMsg: false,
-            enableExpressPay: expressPay,
-            enableInstrumentDeRegistration: expressPay,
-        },
-        consumerData: {
-            ...checkout,
-            merchantLogoUrl: new URL("/icons/192.png", window.location.origin).href,
-            paymentMode: upiCheckoutMode(checkout.paymentMode, navigator.userAgent, platform !== null),
-            responseHandler(res: { paymentMethod?: { paymentTransaction?: { statusCode?: string } } }) {
-                finish(res?.paymentMethod?.paymentTransaction?.statusCode ?? null);
+    try {
+        pnCheckout({
+            features: {
+                enableAbortResponse: true,
+                showPGResponseMsg: false,
+                enableExpressPay: expressPay,
+                enableInstrumentDeRegistration: expressPay,
             },
-            customStyle: {
-                PRIMARY_COLOR_CODE: "#e1320e",
-                SECONDARY_COLOR_CODE: "#FFFFFF",
-                BUTTON_COLOR_CODE_1: "#e1320e",
-                BUTTON_COLOR_CODE_2: "#FFFFFF",
+            consumerData: {
+                ...checkout,
+                merchantLogoUrl: new URL("/icons/192.png", window.location.origin).href,
+                paymentMode: upiCheckoutMode(checkout.paymentMode, navigator.userAgent, platform !== null),
+                responseHandler: finish,
+                customStyle: {
+                    PRIMARY_COLOR_CODE: "#e1320e",
+                    SECONDARY_COLOR_CODE: "#FFFFFF",
+                    BUTTON_COLOR_CODE_1: "#e1320e",
+                    BUTTON_COLOR_CODE_2: "#FFFFFF",
+                },
             },
-        },
-    });
+        });
+    } catch (error) {
+        dispose();
+        throw error;
+    }
+    return dispose;
 }
 
 // ---------------------------------------------------------------------------
@@ -173,11 +187,11 @@ type MountedSheet = { app: Record<string, unknown>; unmount: (app: Record<string
 let sheet: MountedSheet | null = null;
 let sheetVersion = 0;
 
-function hideUpiApps() {
+function hideUpiApps(outro = true) {
     sheetVersion++;
     const current = sheet;
     sheet = null;
-    if (current) void current.unmount(current.app, { outro: true });
+    if (current) void current.unmount(current.app, { outro });
 }
 
 // Loaded on demand so this module stays importable from node tests.
@@ -187,9 +201,9 @@ async function showUpiApps(
     qrSrc: string,
     amount: string,
     platform: UpiPlatform,
-    onCancel: () => void,
+    onHandoff: () => void,
+    onDismiss: () => void,
 ) {
-    hideUpiApps();
     const version = sheetVersion;
     const [{ mount, unmount }, { default: UpiAppsSheet }] = await Promise.all([
         import("svelte"),
@@ -199,13 +213,13 @@ async function showUpiApps(
     const app = mount(UpiAppsSheet, {
         target: document.body,
         intro: true,
-        props: { links, upiUri, amount, onSave: () => saveQr(qrSrc, platform), onCancel },
+        props: { links, upiUri, amount, onHandoff, onSave: qrSrc ? () => saveQr(qrSrc, platform) : undefined, onDismiss },
     });
     sheet = { app, unmount };
 }
 
 /** Watches Checkout for the UPI QR; returns a function that stops and removes the panel. */
-function watchUpiQrForApps(amount: string, platform: UpiPlatform, onCancel: () => void): () => void {
+function watchUpiQrForApps(amount: string, platform: UpiPlatform, onHandoff: () => void, onDismiss: () => void): () => void {
     let clickedScan = false;
     let decodedSrc = "";
     const check = () => {
@@ -219,26 +233,31 @@ function watchUpiQrForApps(amount: string, platform: UpiPlatform, onCancel: () =
         );
         if (!qr) {
             // QR gone (sheet closed or expired): hide the buttons with it.
-            if (decodedSrc) hideUpiApps();
+            if (decodedSrc) hideUpiApps(false);
             decodedSrc = "";
             return;
         }
         if (qr.src === decodedSrc) return;
-        decodedSrc = qr.src;
-        const src = qr.src.replace(/\s/g, "");
+        // Checkout can reuse the same image node for a different payment reference.
+        hideUpiApps(false);
+        const version = sheetVersion;
+        const source = qr.src;
+        decodedSrc = source;
+        const src = source.replace(/\s/g, "");
         void decodeQrImage(src)
             .then((value) => {
-                const links = value ? upiAppLinks(value, platform) : [];
-                // links is only non-empty for a validated upi://pay link.
-                if (value && links.length && qr.src === decodedSrc) {
-                    void showUpiApps(links, value.trim(), src, amount, platform, onCancel);
-                }
+                if (!value || version !== sheetVersion || qr.src !== source) return;
+                const links = upiAppLinks(value, amount, platform);
+                // An invalid QR gets an error sheet with no app URI or image to save.
+                void showUpiApps(links, links.length ? value.trim() : "", links.length ? src : "",
+                    amount, platform, onHandoff, onDismiss);
             })
             .catch(() => undefined);
     };
     const observer = new MutationObserver(check);
     observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["src", "style", "class"] });
     return () => {
+        decodedSrc = "";
         observer.disconnect();
         hideUpiApps();
     };

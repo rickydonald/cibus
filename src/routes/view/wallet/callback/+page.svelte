@@ -1,6 +1,8 @@
 <script lang="ts">
     import { onMount } from "svelte";
     import { page } from "$app/state";
+    import { toast } from "svelte-sonner";
+    import { pollPayment } from "#lib/client/payment-poller.ts";
     import { goto } from "$app/navigation";
     import {
         CheckCircleIcon,
@@ -8,24 +10,16 @@
         ClockIcon,
     } from "@untitled-theme/icons-svelte";
     import { getPaymentStatus } from "#lib/client/eatright-client.ts";
-    import { clearPendingPayment } from "#lib/client/pending-payment.ts";
+    import { clearPendingPayment, rememberCallbackOrder } from "#lib/client/pending-payment.ts";
     import { walletPaymentOutcome } from "#lib/wallet/payment-status.ts";
     import Spinner from "#lib/components/custom/Spinner.svelte";
 
     type VerifyState = "verifying" | "success" | "failed" | "pending";
 
-    // The gateway can take a moment to settle (and in local dev its
-    // return redirect never reaches this app), so poll a few times
-    // before settling on "pending".
-    const POLL_INTERVAL_MS = 4000;
-    const MAX_AUTO_POLLS = 8;
-    // A closed sheet (gateway FAILURE) gets ~8s for UPI to settle; later
-    // successes are credited by S2S or the admin panel.
-    const GATEWAY_FAILURE_POLLS = 2;
-    const CONTINUE_DELAY_MS = 1200;
-    let pollCount = 0;
-    let pollTimer: ReturnType<typeof setTimeout> | null = null;
-    let continueTimer: ReturnType<typeof setTimeout> | null = null;
+    let poller: ReturnType<typeof pollPayment> | undefined;
+    let online = $state(true);
+    let checking = $state(false);
+    let exhausted = $state(false);
 
     // Responsepayload.jsp uses `orderid`; keep accepting `order_id` for
     // callbacks and pending-payment links created by older app versions.
@@ -33,96 +27,43 @@
         page.url.searchParams.get("orderid") ??
         page.url.searchParams.get("order_id") ??
         "";
-    const gatewayStatus = page.url.searchParams.get("status") ?? "";
     let verifyState = $state<VerifyState>("verifying");
     let balance = $state<string | null>(null);
     let verifiedAmount = $state<string | null>(null);
     let message = $state<string | null>(null);
 
-    function continuationUrl() {
-        const params = new URLSearchParams({
-            payment: "success",
-            order_id: orderId,
-        });
-        return `/view/wallet?${params.toString()}`;
-    }
-
     function continueAfterSuccess() {
-        if (continueTimer) clearTimeout(continueTimer);
-        return goto(continuationUrl());
+        return goto("/view/wallet", { replaceState: true });
     }
 
-    function scheduleContinuation() {
-        if (continueTimer) return;
-        continueTimer = setTimeout(
-            () => void continueAfterSuccess(),
-            CONTINUE_DELAY_MS,
-        );
-    }
-
-    function scheduleAutoPoll() {
-        if (pollCount >= MAX_AUTO_POLLS) return;
-        pollCount += 1;
-        pollTimer = setTimeout(() => verifyPayment(true), POLL_INTERVAL_MS);
-    }
-
-    async function verifyPayment(isAutoPoll = false) {
+    onMount(() => {
         if (!orderId) {
-            // Query-string status is supplied by the browser redirect and is
-            // not sufficient proof that wallet crediting completed.
             message = "The payment returned without an order ID, so it could not be verified.";
             verifyState = "pending";
             return;
         }
+        rememberCallbackOrder(orderId);
+        if (document.hidden || !navigator.onLine) verifyState = "pending";
+        poller = pollPayment(orderId, (signal) => getPaymentStatus(orderId, signal), (data, done, error) => {
+            exhausted = done;
+            message = error ?? null;
+            verifyState = walletPaymentOutcome(data.status);
+            if (verifyState === "pending") return;
 
-        if (!isAutoPoll) {
-            verifyState = "verifying";
-            pollCount = 0;
-        }
-        try {
-            const result = await getPaymentStatus(orderId);
-            if (!result) return;
-            if (!result.ok) {
-                message = result.error;
-                verifyState = "pending";
-                scheduleAutoPoll();
-                return;
-            }
-            const data = result.data;
-
-            if (typeof data.balance === "number") {
-                balance = data.balance.toFixed(2);
-            }
-            const transactionAmount = Number(data.transaction?.amount);
-            verifiedAmount = Number.isFinite(transactionAmount)
-                ? transactionAmount.toFixed(2)
-                : null;
-
-            verifyState = walletPaymentOutcome(data.status, gatewayStatus, pollCount < GATEWAY_FAILURE_POLLS);
+            clearPendingPayment(orderId);
             if (verifyState === "success") {
-                clearPendingPayment();
-                scheduleContinuation();
-            } else if (verifyState === "failed") {
-                clearPendingPayment();
-            } else {
-                scheduleAutoPoll();
+                if (typeof data.balance === "number") balance = data.balance.toFixed(2);
+                const amount = Number(data.transaction?.amount);
+                verifiedAmount = Number.isFinite(amount) && amount > 0 ? amount.toFixed(2) : null;
+                toast.success("Payment completed successfully!", { duration: 3000 });
+                void continueAfterSuccess();
             }
-        } catch (error) {
-            console.error(error);
-            message = "Unable to verify payment right now.";
-            verifyState = "pending";
-            scheduleAutoPoll();
-        }
-    }
-
-    onMount(() => {
-        verifyPayment();
-        return () => {
-            if (pollTimer) clearTimeout(pollTimer);
-            if (continueTimer) clearTimeout(continueTimer);
-        };
+        }, (active) => checking = active);
+        return poller.stop;
     });
 </script>
+
+<svelte:window bind:online />
 
 <div class="min-h-screen text-ink antialiased flex items-center justify-center px-5">
     <div class="card w-full max-w-md p-6 text-center">
@@ -184,15 +125,18 @@
                 {message ??
                     "We couldn't confirm the payment yet. It may take a moment to reflect."}
             </p>
-            <p class="mt-1 text-[11px] text-ink-faint">
-                Checking again automatically…
-            </p>
-            <button
-                class="mt-4 rounded-xl border border-primary/20 bg-primary-soft px-4 py-2 text-xs font-bold text-primary-ink transition-all hover:bg-primary hover:text-white active:scale-[0.96]"
-                onclick={() => verifyPayment()}
-            >
-                Check again
-            </button>
+            {#if orderId}
+                <p class="mt-1 text-[11px] text-ink-faint">
+                    {exhausted ? "Automatic checks have ended. Check again before paying again." : "We'll check automatically while you're online and this page is open."}
+                </p>
+                <button
+                    class="mt-4 rounded-xl border border-primary/20 bg-primary-soft px-4 py-2 text-xs font-bold text-primary-ink transition-all hover:bg-primary hover:text-white active:scale-[0.96]"
+                    disabled={!online || checking}
+                    onclick={() => poller?.refresh()}
+                >
+                    {!online ? "Offline — reconnect to check" : checking ? "Checking…" : "Check again"}
+                </button>
+            {/if}
         {/if}
 
         {#if orderId}

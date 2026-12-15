@@ -66,9 +66,9 @@ export async function getAccountSummary() {
     );
 }
 
-export async function getPaymentStatus(orderId: string) {
+export async function getPaymentStatus(orderId: string, signal?: AbortSignal) {
     return readEatRightResponse<PaymentStatus>(
-        await fetchEatRight(`/api/v1/wallet/payment-status?order_id=${encodeURIComponent(orderId)}`),
+        await fetchEatRight(`/api/v1/wallet/payment-status?order_id=${encodeURIComponent(orderId)}`, { signal }),
         "Unable to verify payment.",
     );
 }

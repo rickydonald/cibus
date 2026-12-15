@@ -51,12 +51,12 @@ test("accepts only the in-app Worldline payment modes", () => {
     }
 });
 
-test("a closed sheet is not a failure while the backend still says pending", () => {
-    assert.equal(walletPaymentOutcome("PENDING", "FAILURE", true), "pending");
-    assert.equal(walletPaymentOutcome("PENDING", "FAILURE", false), "failed");
-    assert.equal(walletPaymentOutcome("UNKNOWN", "", false), "pending");
-    assert.equal(walletPaymentOutcome("SUCCESS", "FAILURE", true), "success");
-    assert.equal(walletPaymentOutcome("FAILURE", "", true), "failed");
+test("only the backend's status decides the payment outcome", () => {
+    assert.equal(walletPaymentOutcome("PENDING"), "pending");
+    assert.equal(walletPaymentOutcome("UNKNOWN"), "pending");
+    assert.equal(walletPaymentOutcome(undefined), "pending");
+    assert.equal(walletPaymentOutcome("SUCCESS"), "success");
+    assert.equal(walletPaymentOutcome("FAILURE"), "failed");
 });
 
 test("wallet pages skip overlap and retain distinct activity in display order", () => {
@@ -88,10 +88,8 @@ test("recharge validates pending attempts and omits payment mode for hosted chec
     assert.equal(rechargeRequest(50, "UPI").paymentMode, "UPI");
 });
 
-test("Worldline callback encodes order IDs and treats sheet closure as a failure hint", () => {
-    for (const code of ["0300", "0398", "0392", null]) {
-        const url = new URL(checkoutReturnUrl("order&1", code), "https://example.test");
-        assert.equal(url.searchParams.get("order_id"), "order&1");
-        assert.equal(url.searchParams.get("status"), code === "0300" || code === "0398" ? null : "FAILURE");
-    }
+test("Worldline callback encodes order IDs and sends no gateway status", () => {
+    const url = new URL(checkoutReturnUrl("order&1"), "https://example.test");
+    assert.equal(url.searchParams.get("order_id"), "order&1");
+    assert.equal(url.searchParams.get("status"), null);
 });

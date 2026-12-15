@@ -18,13 +18,29 @@ export type UpiPlatform = "ios" | "android";
 export type UpiLogoFit = (typeof UPI_IOS_APPS)[number]["fit"];
 export type UpiAppLink = { name: string; href: string; logo: string; fit: UpiLogoFit };
 
+// Compare decimal rupees without rounding fractional paise or accepting exponents.
+export function samePaymentAmount(actual: string, expected: string): boolean {
+    function paise(value: string) {
+        if (!/^\d+(?:\.\d{1,2})?$/.test(value)) return "";
+        const [whole, fraction = ""] = value.split(".");
+        return (whole + fraction.padEnd(2, "0")).replace(/^0+/, "");
+    }
+    const amount = paise(actual);
+    return amount !== "" && amount === paise(expected);
+}
+
 /** Turns a `upi://pay?...` link into one link per UPI app; [] for anything else. */
-export function upiAppLinks(upiUri: string, platform: UpiPlatform = "ios"): UpiAppLink[] {
+export function upiAppLinks(upiUri: string, expectedAmount: string, platform: UpiPlatform = "ios"): UpiAppLink[] {
     const value = upiUri.trim();
     // Only a real UPI pay link goes into an href; never javascript: or other schemes.
     if (!/^upi:\/\/pay\?/i.test(value)) return [];
     const params = new URLSearchParams(value.slice(value.indexOf("?") + 1));
-    if (!params.get("pa") || !params.get("am")) return [];
+    let amountCount = 0;
+    params.forEach((_, key) => {
+        if (key.toLowerCase() === "am") amountCount++;
+    });
+    if (!params.get("pa") || amountCount !== 1 || !samePaymentAmount(params.get("am") ?? "", expectedAmount)) return [];
+    if (params.getAll("cu").some(currency => currency !== "INR")) return [];
     const rest = value.slice("upi://".length);
     return UPI_IOS_APPS.map((app) => ({
         name: app.name,
@@ -41,4 +57,21 @@ export function isAndroidDevice(userAgent: string): boolean {
 /** iPhone, iPod, or iPad (iPadOS reports a Mac user agent but has touch). */
 export function isIosDevice(userAgent: string, maxTouchPoints: number): boolean {
     return /iPhone|iPad|iPod/.test(userAgent) || (/Macintosh/.test(userAgent) && maxTouchPoints > 1);
+}
+
+// A live Safari tab can resume without pageshow or a Worldline redirect.
+export function watchUpiReturn(onReturn: () => void) {
+    let left = false;
+    function stop() {
+        document.removeEventListener("visibilitychange", changed);
+    }
+    function changed() {
+        if (document.hidden) left = true;
+        else if (left) {
+            stop();
+            onReturn();
+        }
+    }
+    document.addEventListener("visibilitychange", changed);
+    return stop;
 }
