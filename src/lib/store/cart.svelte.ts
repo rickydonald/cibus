@@ -86,87 +86,54 @@ class CartStore {
 
       if (!Array.isArray(parsed)) return;
 
-      this.items = parsed.filter(isCartItem);
+      // Older carts could contain the same backend item ID under two outlets.
+      const unique = new Map<number, CartItem>();
+      for (const item of parsed) {
+        if (isCartItem(item)) unique.set(item.id, item);
+      }
+      this.items = Array.from(unique.values());
     } catch {
       const key = this.storageKey();
       if (key) localStorage.removeItem(key);
     }
   }
 
-  private getItem(itemId: number, outletId: number) {
-    return this.items.find(
-      (item) => item.id === itemId && item.outletid === outletId,
-    );
+  getItem(itemId: number) {
+    return this.items.find((item) => item.id === itemId);
   }
 
   add(item: Omit<CartItem, "qty">) {
-    const existing = this.getItem(item.id, item.outletid);
     const limit = availableItemQuantity(item.available_qty);
+    if (!limit) return;
 
+    const existing = this.getItem(item.id);
     if (existing) {
-      existing.available_qty = limit;
-
-      if (existing.qty >= limit) {
-        this.persist();
-        return;
-      }
-
-      existing.qty += 1;
-      this.persist();
-      return;
-    }
-
-    if (limit === 0) return;
-
-    this.items.push({
-      ...item,
-      qty: 1,
-      available_qty: limit,
-    });
-
-    this.persist();
-  }
-
-  remove(itemId: number, outletId: number) {
-    const existing = this.getItem(itemId, outletId);
-
-    if (!existing) return;
-
-    if (existing.qty > 1) {
-      existing.qty -= 1;
+      Object.assign(existing, item, { qty: Math.min(existing.qty + 1, limit) });
     } else {
-      this.items = this.items.filter(
-        (item) =>
-          !(item.id === itemId && item.outletid === outletId),
-      );
+      this.items.push({ ...item, qty: 1 });
     }
-
     this.persist();
   }
 
-  setQuantity(itemId: number, outletId: number, quantity: number) {
-    const item = this.getItem(itemId, outletId);
+  remove(itemId: number) {
+    const item = this.getItem(itemId);
+    if (item) this.setQuantity(itemId, item.qty - 1);
+  }
 
-    if (!item) return;
-
-    const limit = availableItemQuantity(item.available_qty);
+  setQuantity(itemId: number, quantity: number) {
+    const item = this.getItem(itemId);
+    if (!item || !Number.isSafeInteger(quantity)) return;
 
     if (quantity <= 0) {
-      this.remove(itemId, outletId);
-      return;
+      this.items = this.items.filter((entry) => entry.id !== itemId);
+    } else {
+      item.qty = Math.min(quantity, item.available_qty);
     }
-
-    item.qty = Math.min(quantity, limit);
     this.persist();
   }
 
-  /**
-   * Removes all items belonging to a specific outlet
-   */
-  removeByOutlet(outletName: string) {
-    this.items = this.items.filter(
-      (item) => item.outletname !== outletName,
-    );
+  removeByOutlet(outletId: number) {
+    this.items = this.items.filter((item) => item.outletid !== outletId);
     this.persist();
   }
 
@@ -197,11 +164,14 @@ class CartStore {
     );
   }
 
-  get groupedByOutlet(): Record<string, CartItem[]> {
-    return this.items.reduce<Record<string, CartItem[]>>((groups, item) => {
-      (groups[item.outletname] ??= []).push(item);
-      return groups;
-    }, Object.create(null) as Record<string, CartItem[]>);
+  get groupedByOutlet() {
+    const groups = new Map<number, CartItem[]>();
+    for (const item of this.items) {
+      const group = groups.get(item.outletid);
+      if (group) group.push(item);
+      else groups.set(item.outletid, [item]);
+    }
+    return Array.from(groups);
   }
 }
 

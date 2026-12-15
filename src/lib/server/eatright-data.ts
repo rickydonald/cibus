@@ -131,7 +131,8 @@ export async function getMenuItems(input: {
       `/ajax/getItemsByOutlet.jsp?outletId=${encodeURIComponent(outletId)}&shopno=${encodeURIComponent(shopNo)}`,
       { accessToken: input.accessToken },
     );
-    return Array.isArray(payload) ? payload : [];
+    if (!Array.isArray(payload)) throw new Error("Invalid Foodcourt menu response");
+    return payload;
   };
 
   // getItemsByOutlet.jsp only checks that the caller is signed in, so one

@@ -26,23 +26,8 @@
     import { game } from "#lib/client/offline-game.svelte.ts";
     import SafeTopBar from "#lib/components/custom/SafeTopBar.svelte";
 
-    type Outlet = {
-        id: number;
-        name: string;
-        shopNo: number;
-        isClosed: boolean;
-    };
-
-    type SearchItem = {
-        id: number;
-        itemname: string;
-        amount: number;
-        available_qty: number;
-        categoryname: string;
-        outletname: string;
-        outletid: number;
-        shopno: number;
-    };
+    import type { Outlet } from "#lib/server/eatright-data.ts";
+    import { loadSearchMenus, type SearchItem } from "#lib/client/search-menus.ts";
 
     type DisplaySearchItem = SearchItem & {
         displayName: string;
@@ -63,6 +48,19 @@
     let openOutlets = $state<Outlet[]>([]);
     let isLoading = $state(true);
     let loadError = $state<string | null>(null);
+
+    let failedOutlets = $state<Outlet[]>([]);
+
+    async function retryMissingMenus() {
+        isLoading = true;
+        try {
+            const { items, failed } = await loadSearchMenus(failedOutlets, fetchEatRight);
+            allItems = allItems.concat(items);
+            failedOutlets = failed;
+        } finally {
+            isLoading = false;
+        }
+    }
 
     async function loadAllItems() {
         isLoading = true;
@@ -87,31 +85,16 @@
                 Array.isArray(outletsData) ? (outletsData as Outlet[]) : []
             ).filter((outlet) => !outlet.isClosed);
 
-            const menus = await Promise.all(
-                openOutlets.map(async (outlet) => {
-                    try {
-                        const response = await fetchEatRight(
-                            `/api/v1/outlets/menu/${outlet.id}/${outlet.shopNo}`,
-                        );
-                        const data = await response.json();
-                        if (!response.ok || !Array.isArray(data)) return [];
-                        return data.map((item: Omit<SearchItem, "shopno">) => ({
-                            ...item,
-                            shopno: outlet.shopNo,
-                        }));
-                    } catch {
-                        return [];
-                    }
-                }),
-            );
-
-            allItems = menus.reduce<SearchItem[]>(
-                (items, menu) => items.concat(menu),
-                [],
-            );
+            const { items, failed } = await loadSearchMenus(openOutlets, fetchEatRight);
+            allItems = items;
+            if (failed.length > 0 && failed.length === openOutlets.length) {
+                loadError = "Unable to load menus.";
+            } else {
+                failedOutlets = failed;
+            }
         } catch (error) {
             console.error(error);
-            loadError = "Unable to load menus. Pull to retry.";
+            loadError = "Unable to load menus.";
         } finally {
             isLoading = false;
         }
@@ -196,12 +179,6 @@
 
     function itemLimit(item: SearchItem) {
         return availableItemQuantity(item.available_qty);
-    }
-
-    function cartEntry(item: SearchItem) {
-        return cart.items.find(
-            (entry) => entry.id === item.id && entry.outletid === item.outletid,
-        );
     }
 
     function addItem(item: SearchItem) {
@@ -297,6 +274,14 @@
         class="mx-auto max-w-lg px-safe pt-4 lg:max-w-4xl"
         class:pb-cart-float={cart.totalItems > 0}
     >
+        {#if failedOutlets.length > 0 && !itemHistoryCache}
+            <div class="mb-3 flex items-center justify-between gap-3 rounded-xl bg-surface px-4 py-3 text-sm" role="status">
+                <span class="text-ink-muted">Some menus couldn’t load. Results may be incomplete.</span>
+                <button class="font-bold text-primary-ink" disabled={isLoading} onclick={retryMissingMenus}>
+                    {isLoading ? "Retrying…" : "Retry"}
+                </button>
+            </div>
+        {/if}
         {#if itemHistoryCache}
             <div class="flex flex-col items-center pt-10 text-center">
                 <p class="mt-2 text-ink-muted text-xs uppercase tracking-wider font-semibold">
@@ -349,7 +334,7 @@
                         </header>
 
                         {#each group.items as item, index (item.id)}
-                            {@const cartItem = cartEntry(item)}
+                            {@const cartItem = cart.getItem(item.id)}
                             {@const lowStock = item.available_qty <= 5}
                             {@const name = highlightParts(item.displayName)}
 
@@ -398,10 +383,7 @@
                                             type="button"
                                             class="grid h-10 w-10 place-items-center rounded-circle transition-colors active:bg-white/15"
                                             onclick={() =>
-                                                cart.remove(
-                                                    item.id,
-                                                    item.outletid,
-                                                )}
+                                                cart.remove(item.id)}
                                             aria-label={`Remove one ${item.displayName}`}
                                         >
                                             <MinusIcon

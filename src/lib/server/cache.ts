@@ -57,8 +57,9 @@ export class TtlCache<T> {
     }
 
     this.reserve(key);
-    const promise = loader()
+    const promise: Promise<T> = loader()
       .then((value) => {
+        if (this.entries.get(key)?.promise !== promise) return value;
         this.entries.set(key, {
           expiresAt: Date.now() + this.ttlMs,
           value,
@@ -66,7 +67,7 @@ export class TtlCache<T> {
         return value;
       })
       .catch((error) => {
-        this.entries.delete(key);
+        if (this.entries.get(key)?.promise === promise) this.entries.delete(key);
         throw error;
       });
 

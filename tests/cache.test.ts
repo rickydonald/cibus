@@ -35,3 +35,22 @@ test("bounds cache entries by evicting the oldest key", () => {
     assert.equal(cache.get("second"), "2");
     assert.equal(cache.get("third"), "3");
 });
+
+test("invalidated loads cannot restore stale balances or erase a newer value", async () => {
+    const cache = new TtlCache<number>(20_000);
+    const old = Promise.withResolvers<number>();
+    const pending = cache.getOrSet("balance", () => old.promise);
+    cache.delete("balance");
+    await cache.getOrSet("balance", async () => 80);
+    old.resolve(100);
+    assert.equal(await pending, 100);
+    assert.equal(cache.get("balance"), 80);
+
+    const failed = Promise.withResolvers<number>();
+    const menu = cache.getOrSet("menu:1", () => failed.promise);
+    cache.deletePrefix("menu:");
+    cache.set("menu:1", 5);
+    failed.reject(new Error("timeout"));
+    await assert.rejects(menu, /timeout/);
+    assert.equal(cache.get("menu:1"), 5);
+});

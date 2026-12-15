@@ -6,23 +6,11 @@ import {
 import { clearEatRightDataCache } from "#lib/server/eatright-data.ts";
 import { DEV_MODE } from "#lib/server/dev.ts";
 import { officialApiUrl } from "#lib/server/foodcourt-api.ts";
-import { hasDuplicateItemIds } from "#lib/order-validation.ts";
+import { validateCart, type OrderItem } from "#lib/order-validation.ts";
 
 const MAX_BODY_BYTES = 64 * 1024;
-const MAX_CART_ITEMS = 50;
 const CHECKOUT_TIMEOUT_MS = 15_000;
 const CHECKOUT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
-type OrderItem = {
-  id: number;
-  itemname: string;
-  amount: number;
-  qty: number;
-  available_qty: number;
-  shopno: number;
-  outletid: number;
-  outletname: string;
-};
 
 type CheckoutBody = {
   checkoutId?: unknown;
@@ -51,46 +39,6 @@ function parseJson(text: string): Record<string, unknown> | null {
   } catch {
     return null;
   }
-}
-
-function validateCart(value: unknown): { cart: OrderItem[]; error?: never }
-  | { cart?: never; error: string } {
-  if (!Array.isArray(value) || value.length === 0) {
-    return { error: "Cart is empty" };
-  }
-  if (value.length > MAX_CART_ITEMS) {
-    return { error: `Cart cannot contain more than ${MAX_CART_ITEMS} items` };
-  }
-
-  const cart = value as OrderItem[];
-  if (hasDuplicateItemIds(cart)) {
-    return { error: "Cart contains duplicate items" };
-  }
-
-  let total = 0;
-  for (const item of cart) {
-    if (!item || typeof item !== "object") return { error: "Cart contains invalid items" };
-    if (
-      !Number.isSafeInteger(item.id) || item.id <= 0 ||
-      !Number.isSafeInteger(item.outletid) || item.outletid <= 0 ||
-      !Number.isSafeInteger(item.shopno) || item.shopno <= 0 ||
-      !Number.isSafeInteger(item.qty) || item.qty < 1 ||
-      !Number.isSafeInteger(item.available_qty) || item.available_qty < 1 ||
-      item.qty > item.available_qty ||
-      !Number.isFinite(item.amount) || item.amount <= 0 ||
-      Math.abs(item.amount * 100 - Math.round(item.amount * 100)) > 1e-7 ||
-      typeof item.itemname !== "string" || item.itemname.length < 1 || item.itemname.length > 200 ||
-      typeof item.outletname !== "string" || item.outletname.length > 200
-    ) {
-      return { error: "Cart contains invalid items" };
-    }
-    total += item.amount * item.qty;
-  }
-
-  if (!Number.isFinite(total) || total <= 0) {
-    return { error: "Order total must be positive" };
-  }
-  return { cart };
 }
 
 function backendCart(cart: OrderItem[]) {
@@ -124,6 +72,9 @@ export async function POST(event) {
   let body: CheckoutBody;
   try {
     body = await event.request.json();
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return json({ error: "Expected a checkout object", errorCode: "invalid_json" }, { status: 400 });
+    }
   } catch {
     return json({ error: "Invalid JSON body", errorCode: "invalid_json" }, { status: 400 });
   }

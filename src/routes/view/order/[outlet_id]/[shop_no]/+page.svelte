@@ -246,12 +246,6 @@
         return availableItemQuantity(item.available_qty);
     }
 
-    function cartEntry(item: MenuItem) {
-        return cart.items.find(
-            (entry) => entry.id === item.id && entry.outletid === item.outletid,
-        );
-    }
-
     function addItem(item: MenuItem) {
         const limit = itemLimit(item);
         if (limit === 0) return;
@@ -582,7 +576,7 @@
                             }`}
                         >
                             {#each group.items as item, index (`${item.outletid}-${item.id}`)}
-                                {@const selectedItem = cartEntry(item)}
+                                {@const selectedItem = cart.getItem(item.id)}
                                 {@const soldOut = item.available_qty <= 0}
                                 {@const lowStock =
                                     !soldOut && item.available_qty <= 5}
@@ -654,10 +648,7 @@
                                                 type="button"
                                                 class="grid h-10 w-10 place-items-center rounded-circle transition-colors active:bg-white/15"
                                                 onclick={() =>
-                                                    cart.remove(
-                                                        item.id,
-                                                        item.outletid,
-                                                    )}
+                                                    cart.remove(item.id)}
                                                 aria-label={`Remove one ${item.displayName}`}
                                             >
                                                 <MinusIcon

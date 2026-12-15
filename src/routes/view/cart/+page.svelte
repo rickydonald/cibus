@@ -363,12 +363,10 @@
                 class="flex flex-col gap-4"
                 in:contentReveal={{ duration: 240 }}
             >
-                {#each Object.entries(grouped) as [outlet, items] (outlet)}
-                    {@const outletItems = items ?? []}
+                {#each grouped as [outletId, outletItems] (outletId)}
+                    {@const outlet = outletItems[0].outletname}
                     {@const unitCount = outletUnitCount(outletItems)}
-                    {@const outletClosed = closedOutletIds.has(
-                        outletItems[0].outletid,
-                    )}
+                    {@const outletClosed = closedOutletIds.has(outletId)}
                     <div
                         class="card overflow-hidden rounded-3xl"
                         out:collapse={{ duration: 320 }}
@@ -412,7 +410,7 @@
                             {/if}
                             <button
                                 onclick={() => {
-                                    cart.removeByOutlet(outlet);
+                                    cart.removeByOutlet(outletId);
                                     toast.success(
                                         "Cleared " + normalizeStoreName(outlet),
                                     );
@@ -428,7 +426,7 @@
 
                         <!-- Individual Menu List Rows -->
                         <div class="divide-y divide-line/70 px-3.5">
-                            {#each outletItems as item (item.id + "-" + item.outletid)}
+                            {#each outletItems as item (item.id)}
                                 {@const atMax =
                                     item.qty >=
                                     availableItemQuantity(item.available_qty)}
@@ -462,10 +460,7 @@
                                                 ? 'text-danger hover:bg-danger-soft'
                                                 : 'text-primary-ink hover:bg-surface hover:text-ink'}"
                                             onclick={() =>
-                                                cart.remove(
-                                                    item.id,
-                                                    item.outletid,
-                                                )}
+                                                cart.remove(item.id)}
                                             aria-label={item.qty === 1
                                                 ? `Remove ${normalizeMenuItemName(item.itemname)}`
                                                 : `Decrease ${normalizeMenuItemName(item.itemname)}`}
@@ -531,13 +526,14 @@
                     >
                         Bill Summary
                     </h2>
-                    {#each Object.entries(grouped) as [outlet, items] (outlet)}
+                    {#each grouped as [outletId, items] (outletId)}
+                        {@const outlet = items[0].outletname}
                         <div class="flex items-baseline justify-between py-1.5">
                             <span class="text-[13px] font-medium text-ink-muted">
                                 {normalizeStoreName(outlet)}
                             </span>
                             <span class="font-mono text-sm tabular-nums text-ink">
-                                ₹{money(outletSubtotal(items ?? []))}
+                                ₹{money(outletSubtotal(items))}
                             </span>
                         </div>
                     {/each}
