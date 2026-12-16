@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
 import { setImmediate } from "node:timers/promises";
-import { clearPendingPayment, getPendingPayment, recordPaymentAttempt, rememberCallbackOrder, setPendingPayment } from "../src/lib/client/pending-payment.ts";
+import { clearPendingPayment, setPendingPayment } from "../src/lib/client/pending-payment.ts";
 import { startWalletRecharge } from "../src/lib/client/payment-lock.ts";
 import { pollPayment } from "../src/lib/client/payment-poller.ts";
 import { watchUpiReturn } from "../src/lib/client/upi-app-links.ts";
+import type { PaymentStatus } from "../src/lib/wallet/payment-status.ts";
 
 function browser(t: TestContext) {
     const doc = Object.assign(new EventTarget(), { hidden: false });
@@ -45,99 +46,101 @@ test("a UPI handoff triggers verification once on return without pageshow", (t) 
     assert.equal(returns, 1);
 });
 
-test("manual checks share the active request and leaving ignores late success", async (t) => {
-    browser(t);
+
+async function flush() {
+    for (let i = 0; i < 5; i++) await setImmediate();
+}
+
+type Reply = PaymentStatus | Error | null;
+
+function statusChecks(replies: (n: number) => Reply) {
+    const updates: { data: PaymentStatus; exhausted: boolean; error?: string }[] = [];
     let requests = 0;
-    let updates = 0;
     let signal: AbortSignal | undefined;
-    const poller = pollPayment("A", async (s) => {
-        requests++;
+    const poller = pollPayment(async (s) => {
         signal = s;
+        const reply = replies(++requests);
         await setImmediate();
-        return { ok: true, data: { status: "SUCCESS" } };
-    }, () => updates++);
-    const checking = poller.refresh();
-    poller.stop();
-    await checking;
-    assert.equal(signal?.aborted, true);
+        if (reply instanceof Error) throw reply;
+        return reply && { ok: true as const, data: reply };
+    }, (data, exhausted, error) => updates.push({ data, exhausted, error }));
+    return { poller, updates, requests: () => requests, signal: () => signal };
+}
+
+test("settles on the second check", async (t) => {
+    browser(t);
+    const run = statusChecks((n) => ({ status: n === 1 ? "PENDING" : "SUCCESS" }));
+    await flush();
+    t.mock.timers.tick(3000);
+    await flush();
+    assert.equal(run.requests(), 2);
+    assert.deepEqual(run.updates.at(-1), { data: { status: "SUCCESS" }, exhausted: false, error: undefined });
     t.mock.timers.tick(60000);
-    assert.equal(requests, 1);
-    assert.equal(updates, 0);
+    await flush();
+    assert.equal(run.requests(), 2);
 });
 
-test("offline and hidden checks pause, back off, then leave manual verification available", async (t) => {
-    const { hide, nav, win } = browser(t);
-    nav.onLine = false;
-    let requests = 0;
-    const updates: [string | undefined, boolean][] = [];
-    const poller = pollPayment("A", async () => {
-        requests++;
-        if (requests === 1) throw new TypeError("network");
-        return { ok: true, data: { status: requests > 10 ? "SUCCESS" : "PENDING" } };
-    }, (data, done) => updates.push([data.status, done]));
-    assert.equal(requests, 0);
-    nav.onLine = true;
-    win.dispatchEvent(new Event("online"));
-    await setImmediate();
-    assert.deepEqual(updates, [[undefined, false]]);
+test("stops automatic checks after ten, then allows a manual check", async (t) => {
+    browser(t);
+    const run = statusChecks(() => ({ status: "PENDING" }));
+    await flush();
+    for (const delay of [3000, 5000, 8000, 12000, 15000, 18000, 20000, 20000, 20000]) {
+        t.mock.timers.tick(delay);
+        await flush();
+    }
+    assert.equal(run.requests(), 10);
+    assert.equal(run.updates.at(-1)?.exhausted, true);
+    assert.equal(run.updates.at(-2)?.exhausted, false);
+    t.mock.timers.tick(60000);
+    await flush();
+    assert.equal(run.requests(), 10);
+    await run.poller.refresh();
+    assert.equal(run.requests(), 11);
+    run.poller.stop();
+});
+
+test("pauses while hidden and checks on return", async (t) => {
+    const { hide } = browser(t);
+    const run = statusChecks(() => ({ status: "PENDING" }));
+    await flush();
     hide(true);
-    t.mock.timers.tick(30000);
-    assert.equal(requests, 1);
+    t.mock.timers.tick(60000);
+    await flush();
+    assert.equal(run.requests(), 1);
     hide(false);
-    await setImmediate();
-    assert.equal(requests, 2);
-    t.mock.timers.tick(4999);
-    assert.equal(requests, 2);
-    t.mock.timers.tick(1);
-    await setImmediate();
-    assert.equal(requests, 3);
-    for (let i = 0; i < 12; i++) {
-        t.mock.timers.tick(30000);
-        await setImmediate();
-    }
-    win.dispatchEvent(new Event("online"));
-    assert.equal(requests, 10);
-    assert.deepEqual(updates[9], ["PENDING", true]);
-    await poller.refresh();
-    await poller.refresh();
-    assert.equal(requests, 11);
-    assert.equal(updates[10][0], "SUCCESS");
+    await flush();
+    assert.equal(run.requests(), 2);
+    run.poller.stop();
 });
 
-test("callback and wallet share an order's retry limit, with busy feedback on manual checks", async (t) => {
-    const { nav } = browser(t);
-    setPendingPayment("A", "/view/wallet");
-    let calls = 0;
-    let exhausted = false;
-    let busy = false;
-    const mount = () => pollPayment("A", async () => {
-        calls++;
-        return { ok: true, data: { status: "PENDING" } };
-    }, (_, done) => exhausted = done, (active) => busy = active);
-    const callback = mount();
-    await setImmediate();
-    callback.stop();
-    const wallet = mount();
-    assert.equal(calls, 1);
-    for (let i = 0; i < 10; i++) {
-        t.mock.timers.tick(30000);
-        await setImmediate();
-    }
-    wallet.stop();
-    const restored = mount();
+test("a network error stays pending with a message", async (t) => {
+    browser(t);
+    const run = statusChecks((n) => n === 1 ? new Error("offline") : { status: "PENDING" });
+    await flush();
+    assert.deepEqual(run.updates, [{ data: {}, exhausted: false, error: "Unable to verify payment right now." }]);
+    t.mock.timers.tick(3000);
+    await flush();
+    assert.equal(run.requests(), 2);
+    run.poller.stop();
+});
+
+test("a null result stops polling", async (t) => {
+    browser(t);
+    const run = statusChecks(() => null);
+    await flush();
     t.mock.timers.tick(60000);
-    assert.equal(exhausted, true);
-    assert.equal(calls, 10);
-    nav.onLine = false;
-    await restored.refresh();
-    assert.equal(calls, 10);
-    nav.onLine = true;
-    const checking = restored.refresh();
-    assert.equal(busy, true);
-    await checking;
-    assert.equal(busy, false);
-    assert.equal(calls, 11);
-    restored.stop();
+    await flush();
+    assert.equal(run.requests(), 1);
+    assert.equal(run.updates.length, 0);
+});
+
+test("leaving ignores a late success", async (t) => {
+    browser(t);
+    const run = statusChecks(() => ({ status: "SUCCESS" }));
+    run.poller.stop();
+    await flush();
+    assert.equal(run.updates.length, 0);
+    assert.equal(run.signal()?.aborted, true);
 });
 
 function installWebLocks(nav: object) {
@@ -150,72 +153,6 @@ function installWebLocks(nav: object) {
         },
     } });
 }
-
-for (const locks of [false, true]) {
-    test(`concurrent pollers share ten attempts with ${locks ? "Web Locks" : "legacy storage"}`, async (t) => {
-        const { nav } = browser(t);
-        if (locks) installWebLocks(nav);
-        setPendingPayment("A", "/view/wallet");
-        let calls = 0;
-        const start = () => pollPayment("A", async () => {
-            calls++;
-            await setImmediate();
-            return { ok: true, data: { status: "PENDING" } };
-        }, () => {});
-        const first = start();
-        const second = start();
-        await setImmediate();
-        for (let i = 0; i < 22; i++) {
-            t.mock.timers.tick(30000);
-            await setImmediate();
-        }
-        first.stop();
-        second.stop();
-        assert.equal(calls, 10);
-        assert.equal(getPendingPayment()?.attempts, 10);
-    });
-}
-
-test("aborting the tenth check leaves one automatic check after navigation", async (t) => {
-    browser(t);
-    setPendingPayment("A", "/view/wallet");
-    recordPaymentAttempt("A", 9);
-    let calls = 0;
-    const start = () => pollPayment("A", async () => {
-        calls++;
-        await setImmediate();
-        return { ok: true, data: { status: "PENDING" } };
-    }, () => {});
-    const first = start();
-    t.mock.timers.tick(20000);
-    first.stop();
-    await setImmediate();
-    assert.equal(getPendingPayment()?.attempts, 9);
-    const restored = start();
-    t.mock.timers.tick(20000);
-    await setImmediate();
-    assert.equal(calls, 2);
-    assert.equal(getPendingPayment()?.attempts, 10);
-    restored.stop();
-});
-
-test("a verified pending callback recovers an order after a storage-blocked redirect", async (t) => {
-    const { win, nav } = browser(t);
-    Object.assign(nav, { locks: { request: async () => { throw new Error("access denied"); } } });
-    win.localStorage.setItem = () => { throw new Error("quota"); };
-    let calls = 0;
-    const callback = pollPayment("A", async () => {
-        if (++calls === 1) throw new TypeError("reconnecting");
-        return { ok: true, data: { status: "PENDING" } };
-    }, () => {});
-    await setImmediate();
-    assert.equal(getPendingPayment(), null);
-    t.mock.timers.tick(3000);
-    await setImmediate();
-    callback.stop();
-    assert.equal(getPendingPayment()?.orderId, "A");
-    assert.equal(getPendingPayment()?.attempts, 2);
-});
 
 for (const locks of [false, true]) {
     test(`only one tab starts checkout with ${locks ? "Web Locks" : "legacy storage"}`, async (t) => {
@@ -236,41 +173,3 @@ for (const locks of [false, true]) {
         assert.equal(await submit(), true);
     });
 }
-
-test("an offline callback carries its order into the wallet without trusting or persisting it", async (t) => {
-    const { nav, win } = browser(t);
-    nav.onLine = false;
-    win.localStorage.setItem = () => { throw new Error("storage unavailable"); };
-    rememberCallbackOrder("offline");
-    const request = async () => ({ ok: true as const, data: { status: "PENDING" } });
-    const callback = pollPayment("offline", request, () => {});
-    callback.stop();
-    const order = getPendingPayment();
-    assert.equal(order?.orderId, "offline");
-    assert.equal(order?.unverified, true);
-    const wallet = pollPayment(order!.orderId, request, () => {});
-    nav.onLine = true;
-    win.dispatchEvent(new Event("online"));
-    await setImmediate();
-    assert.equal(getPendingPayment()?.attempts, 1);
-    assert.equal(getPendingPayment()?.unverified, undefined);
-    rememberCallbackOrder("stale");
-    assert.equal(getPendingPayment()?.orderId, "offline");
-    wallet.stop();
-});
-
-test("a manual check fetches fresh status even when another tab advanced the retry count", async (t) => {
-    browser(t);
-    setPendingPayment("A", "/view/wallet");
-    let calls = 0;
-    let status: string | undefined;
-    const poller = pollPayment("A", async () => ({
-        ok: true, data: { status: ++calls === 1 ? "PENDING" : "SUCCESS" },
-    }), (data) => status = data.status);
-    await setImmediate();
-    recordPaymentAttempt("A", 2);
-    await poller.refresh();
-    assert.equal(calls, 2);
-    assert.equal(status, "SUCCESS");
-    poller.stop();
-});
