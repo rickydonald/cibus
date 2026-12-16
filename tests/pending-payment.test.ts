@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import test, { type TestContext } from "node:test";
 import {
   clearPendingPayment,
   getPendingPayment,
-  recordPaymentAttempt,
-  pendingPaymentChanged,
   setPendingPayment,
 } from "../src/lib/client/pending-payment.ts";
+
+const KEY = "eatright:pending-payment";
 
 function memoryStorage(): Storage {
   const values = new Map<string, string>();
@@ -20,66 +20,55 @@ function memoryStorage(): Storage {
   };
 }
 
-test("persists and cancels a pending payment across page restores", () => {
-  const originalWindow = Object.getOwnPropertyDescriptor(global, "window");
-  Object.defineProperty(global, "window", {
-    configurable: true,
-    value: {
-      localStorage: memoryStorage(),
-      sessionStorage: memoryStorage(),
-    },
-  });
-
-  try {
-    const pending = setPendingPayment("ORD123", "/view/wallet");
-    assert.equal(pending?.orderId, "ORD123");
-    assert.equal(getPendingPayment()?.orderId, "ORD123");
-    assert.equal(getPendingPayment()?.attempts, 0);
-
-    // Another order's callback must not mark this one.
-    recordPaymentAttempt("ORD999", 1);
-    assert.equal(getPendingPayment()?.attempts, 0);
-    recordPaymentAttempt("ORD123", 1);
-    assert.equal(getPendingPayment()?.attempts, 1);
-    assert.equal(getPendingPayment()?.orderId, "ORD123");
-
-    // Local storage can remain readable when the quota blocks updates.
-    const write = window.localStorage.setItem;
-    window.localStorage.setItem = () => { throw new Error("quota"); };
-    recordPaymentAttempt("ORD123", 2);
-    assert.equal(getPendingPayment()?.attempts, 2);
-    window.sessionStorage.setItem = () => { throw new Error("quota"); };
-    recordPaymentAttempt("ORD123", 3);
-    assert.equal(getPendingPayment()?.orderId, "ORD123");
-    assert.equal(getPendingPayment()?.attempts, 3);
-    window.localStorage.setItem = write;
-
-    // The other tab settles the shared order while this tab has a fallback copy.
-    const key = window.localStorage.key(0)!;
-    const oldValue = window.localStorage.getItem(key);
-    window.localStorage.removeItem(key);
-    assert.equal(pendingPaymentChanged({ key, oldValue, newValue: null } as StorageEvent, "ORD123"), true);
-    assert.equal(getPendingPayment(), null);
-
-    // A new order has its own retry budget.
-    setPendingPayment("ORD124", "/view/wallet");
-    assert.equal(getPendingPayment()?.attempts, 0);
-
-    clearPendingPayment("ORD123");
-    assert.equal(getPendingPayment()?.orderId, "ORD124");
-    clearPendingPayment("ORD124");
-    assert.equal(getPendingPayment(), null);
-
-    window.localStorage.setItem = () => { throw new Error("quota"); };
-    const memoryOnly = setPendingPayment("ORD125", "/view/wallet");
-    assert.equal(memoryOnly.orderId, "ORD125");
-    assert.equal(getPendingPayment()?.orderId, "ORD125");
-    recordPaymentAttempt("ORD125", 1);
-    assert.equal(getPendingPayment()?.attempts, 1);
-    clearPendingPayment("ORD125");
-    assert.equal(getPendingPayment(), null);
-  } finally {
-    if (originalWindow) Object.defineProperty(global, "window", originalWindow);
+function browser(t: TestContext) {
+  const localStorage = memoryStorage();
+  const original = Object.getOwnPropertyDescriptor(global, "window");
+  Object.defineProperty(global, "window", { configurable: true, value: { localStorage } });
+  t.after(() => {
+    clearPendingPayment();
+    if (original) Object.defineProperty(global, "window", original);
     else Reflect.deleteProperty(global, "window");
-  }
+  });
+  return localStorage;
+}
+
+test("saves, reads and clears a pending payment", (t) => {
+  browser(t);
+  setPendingPayment("ORD123", "/view/wallet");
+  assert.equal(getPendingPayment()?.orderId, "ORD123");
+  assert.equal(getPendingPayment()?.returnPath, "/view/wallet");
+  // A callback for another order must not clear this one.
+  clearPendingPayment("ORD999");
+  assert.equal(getPendingPayment()?.orderId, "ORD123");
+  clearPendingPayment("ORD123");
+  assert.equal(getPendingPayment(), null);
+});
+
+test("expires after 30 minutes", (t) => {
+  const storage = browser(t);
+  storage.setItem(KEY, JSON.stringify({ orderId: "OLD", returnPath: "/view/wallet", startedAt: Date.now() - 30 * 60 * 1000 - 1 }));
+  assert.equal(getPendingPayment(), null);
+  assert.equal(storage.getItem(KEY), null);
+});
+
+test("reads records saved by the previous version", (t) => {
+  const storage = browser(t);
+  const startedAt = Date.now();
+  storage.setItem(KEY, JSON.stringify({ orderId: "ORD1", returnPath: "/view/wallet", startedAt, attempts: 4 }));
+  assert.deepEqual(getPendingPayment(), { orderId: "ORD1", returnPath: "/view/wallet", startedAt });
+});
+
+test("falls back to memory when storage throws", (t) => {
+  const storage = browser(t);
+  storage.setItem = () => { throw new Error("quota"); };
+  setPendingPayment("ORD125", "/view/wallet");
+  assert.equal(getPendingPayment()?.orderId, "ORD125");
+  clearPendingPayment("ORD125");
+  assert.equal(getPendingPayment(), null);
+});
+
+test("ignores a malformed record", (t) => {
+  const storage = browser(t);
+  storage.setItem(KEY, "{");
+  assert.equal(getPendingPayment(), null);
 });
