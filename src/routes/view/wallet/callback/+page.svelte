@@ -10,19 +10,23 @@
         ClockIcon,
     } from "@untitled-theme/icons-svelte";
     import { getPaymentStatus } from "#lib/client/eatright-client.ts";
-    import { clearPendingPayment, rememberCallbackOrder } from "#lib/client/pending-payment.ts";
+    import { clearPendingPayment, getPendingPayment, setPendingPayment } from "#lib/client/pending-payment.ts";
     import { walletPaymentOutcome } from "#lib/wallet/payment-status.ts";
     import Spinner from "#lib/components/custom/Spinner.svelte";
 
     type VerifyState = "verifying" | "success" | "failed" | "pending";
 
+    const CONTINUE_DELAY_MS = 1200;
+
     let poller: ReturnType<typeof pollPayment> | undefined;
+    let continueTimer: ReturnType<typeof setTimeout> | undefined;
     let online = $state(true);
     let checking = $state(false);
     let exhausted = $state(false);
 
     // Responsepayload.jsp uses `orderid`; keep accepting `order_id` for
     // callbacks and pending-payment links created by older app versions.
+    // The URL is only a hint: the backend status decides the outcome.
     const orderId =
         page.url.searchParams.get("orderid") ??
         page.url.searchParams.get("order_id") ??
@@ -33,6 +37,7 @@
     let message = $state<string | null>(null);
 
     function continueAfterSuccess() {
+        clearTimeout(continueTimer);
         return goto("/view/wallet", { replaceState: true });
     }
 
@@ -42,13 +47,16 @@
             verifyState = "pending";
             return;
         }
-        rememberCallbackOrder(orderId);
         if (document.hidden || !navigator.onLine) verifyState = "pending";
-        poller = pollPayment(orderId, (signal) => getPaymentStatus(orderId, signal), (data, done, error) => {
+        poller = pollPayment((signal) => getPaymentStatus(orderId, signal), (data, done, error) => {
             exhausted = done;
             message = error ?? null;
             verifyState = walletPaymentOutcome(data.status);
-            if (verifyState === "pending") return;
+            if (verifyState === "pending") {
+                // Storage can be lost on the way back from the gateway; keep blocking a second top-up.
+                if (data.status === "PENDING" && !getPendingPayment()) setPendingPayment(orderId, "/view/wallet");
+                return;
+            }
 
             clearPendingPayment(orderId);
             if (verifyState === "success") {
@@ -56,10 +64,13 @@
                 const amount = Number(data.transaction?.amount);
                 verifiedAmount = Number.isFinite(amount) && amount > 0 ? amount.toFixed(2) : null;
                 toast.success("Payment completed successfully!", { duration: 3000 });
-                void continueAfterSuccess();
+                continueTimer = setTimeout(() => void continueAfterSuccess(), CONTINUE_DELAY_MS);
             }
         }, (active) => checking = active);
-        return poller.stop;
+        return () => {
+            clearTimeout(continueTimer);
+            poller?.stop();
+        };
     });
 </script>
 

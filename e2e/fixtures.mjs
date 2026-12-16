@@ -76,7 +76,7 @@ function foodcourt(privateKey, state) {
             case "/ajax/api/getUserWalletTransactions.jsp":
                 return send({ transactions: [] });
             case "/ajax/payment/fccheckout.jsp":
-                return send({ status: "checkout", orderId: "TOPUP", checkout: { paymentMode: "UPI" } });
+                return send({ status: "checkout", orderId: "TOPUP", checkout: { paymentMode: "UPI", totalamount: form.get("amount") } });
             case "/ajax/paymentStatus.jsp":
                 if (url.searchParams.get("orderid") !== "TOPUP") return send({}, 404);
                 state.polls++;

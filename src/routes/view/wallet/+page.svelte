@@ -23,22 +23,20 @@
         type CachedEatRightProfile,
     } from "#lib/client/eatright-profile.ts";
     import { onMount } from "svelte";
+    import { afterNavigate, goto } from "$app/navigation";
     import {
         fetchEatRight,
         getAccountSummary,
-        getPaymentStatus,
         readEatRightResponse,
     } from "#lib/client/eatright-client.ts";
     import { startWalletRecharge } from "#lib/client/payment-lock.ts";
     import { samePaymentAmount } from "#lib/client/upi-app-links.ts";
-    import { pollPayment } from "#lib/client/payment-poller.ts";
     import { toast } from "svelte-sonner";
     import Spinner from "#lib/components/custom/Spinner.svelte";
     import SafeTopBar from "#lib/components/custom/SafeTopBar.svelte";
     import {
         clearPendingPayment,
         getPendingPayment,
-        pendingPaymentChanged,
         setPendingPayment,
         type PendingPayment,
     } from "#lib/client/pending-payment.ts";
@@ -203,50 +201,33 @@
     let disposeCheckout: (() => void) | undefined;
     let destroyed = false;
     let initiation: AbortController | undefined;
-    let online = $state(true);
-    let checking = $state(false);
-    let otherTab = $state(false);
-    let recovery: ReturnType<typeof pollPayment> | undefined;
-    let recoveryExhausted = $state(false);
+    // iOS can reload this tab while the user pays in a UPI app. A full load or a
+    // back/forward restore with a payment in flight goes to the callback page,
+    // the only place that verifies; in-app visits show the pending banner.
+    function verifyPendingOnArrival() {
+        const pending = getPendingPayment();
+        if (!pending) return false;
+        window.location.replace(checkoutReturnUrl(pending.orderId));
+        return true;
+    }
 
-    function syncPendingPayment(passive = false) {
-        recovery?.stop();
-        recovery = undefined;
-        recoveryExhausted = false;
+    afterNavigate(({ type }) => {
+        if (type === "enter") verifyPendingOnArrival();
+    });
+
+    function syncPendingPayment() {
         const previous = pendingPayment;
         pendingPayment = getPendingPayment();
-        otherTab = passive && !!pendingPayment;
         if (previous && previous.orderId !== pendingPayment?.orderId) {
+            // Settled or replaced in another tab.
             disposeCheckout?.();
             isSubmitting = false;
             void loadWallet();
         }
-        if (!pendingPayment || passive) return;
-        isSubmitting = false;
-        // Recover in place, even if the browser couldn't persist a callback visit.
-        const { orderId } = pendingPayment;
-        recovery = pollPayment(orderId, (signal) => getPaymentStatus(orderId, signal), (data, exhausted) => {
-            recoveryExhausted = exhausted;
-            if (getPendingPayment()?.orderId !== orderId) {
-                syncPendingPayment(true);
-                return;
-            }
-            if (data.status !== "SUCCESS" && data.status !== "FAILURE") return;
-            clearPendingPayment(orderId);
-            pendingPayment = null;
-            if (data.status === "SUCCESS") {
-                message = "Payment completed successfully!";
-                toast.success(message, { duration: 3000 });
-                void loadWallet();
-            } else {
-                toast.error("Payment failed.");
-            }
-        }, (active) => checking = active);
     }
 
     function cancelPendingTransaction() {
         if (!pendingPayment) return;
-        recovery?.stop();
         disposeCheckout?.();
         clearPendingPayment(pendingPayment.orderId);
         pendingPayment = null;
@@ -326,7 +307,7 @@
         isSubmitting = true;
         try {
             if (!(await startWalletRecharge(submitRecharge)) && !destroyed) {
-                syncPendingPayment(true);
+                syncPendingPayment();
                 isSubmitting = false;
                 error = "Another recharge is already in progress. Check its status before trying again.";
             }
@@ -357,7 +338,7 @@
 
         if ((data.status === "checkout" || data.status === "redirect") &&
             (!data.orderId?.trim() || getPendingPayment())) {
-            syncPendingPayment(true);
+            syncPendingPayment();
             error = "Unable to start a new payment. Check your wallet before trying again.";
             isSubmitting = false;
             return;
@@ -434,15 +415,17 @@
             window.location.replace(checkoutReturnUrl(orderId));
             return;
         }
+        pendingPayment = getPendingPayment();
         void loadWallet();
-        syncPendingPayment();
 
         function restore(event: PageTransitionEvent) {
-            if (event.persisted) syncPendingPayment();
+            if (!event.persisted || verifyPendingOnArrival()) return;
+            // The restored page may still show the submit that left for the gateway.
+            isSubmitting = false;
+            syncPendingPayment();
         }
-        function storageChanged(event: StorageEvent) {
-            // Another tab owns verification. Mirror its lock without navigating.
-            if (pendingPaymentChanged(event, pendingPayment?.orderId)) syncPendingPayment(true);
+        function storageChanged() {
+            syncPendingPayment();
         }
         window.addEventListener("pageshow", restore);
         window.addEventListener("storage", storageChanged);
@@ -452,7 +435,6 @@
             disposeCheckout?.();
             window.removeEventListener("pageshow", restore);
             window.removeEventListener("storage", storageChanged);
-            recovery?.stop();
         };
     });
 
@@ -477,7 +459,6 @@
     });
 </script>
 
-<svelte:window bind:online />
 
 <SafeTopBar tone="canvas" />
 
@@ -572,43 +553,24 @@
                             <p
                                 class="mt-1 text-xs leading-relaxed text-ink-muted"
                             >
-                                {#if otherTab}
-                                    A payment started in another tab. Finish it there or check its status here.
-                                {:else if recoveryExhausted}
-                                    Automatic checks have ended. Check the payment status before paying again.
-                                {:else}
-                                    If you already paid, wait for confirmation before trying again.
-                                {/if}
-                                {#if !otherTab}Cancelling here won't reverse a payment.{/if}
+                                If you already paid, check its status before trying again. Cancelling here won't reverse a payment.
                             </p>
-                            {#if otherTab}
-                                <button type="button" class="mt-3 h-9 rounded-circle bg-surface px-4 text-xs font-semibold text-primary-ink"
-                                    disabled={!online}
-                                    onclick={() => {
-                                        syncPendingPayment();
-                                        void recovery?.refresh();
-                                    }}>
-                                    {online ? "Check status here" : "Offline — reconnect to check"}
-                                </button>
-                            {:else}
-                                {#if recoveryExhausted}
-                                    <button
-                                        type="button"
-                                        class="mt-3 h-9 rounded-circle bg-surface px-4 text-xs font-semibold text-primary-ink"
-                                        disabled={!online || checking}
-                                        onclick={() => recovery?.refresh()}
-                                    >
-                                        {!online ? "Offline — reconnect to check" : checking ? "Checking…" : "Check again"}
-                                    </button>
-                                {/if}
+                            <div class="mt-3 flex flex-wrap gap-2">
                                 <button
                                     type="button"
-                                    class="mt-3 h-9 rounded-circle bg-surface px-4 text-xs font-semibold text-danger ring-1 ring-inset ring-danger/25 transition-colors hover:bg-danger-soft focus:outline-none focus:ring-2 focus:ring-danger/25"
+                                    class="h-9 rounded-circle bg-surface px-4 text-xs font-semibold text-primary-ink"
+                                    onclick={() => pendingPayment && goto(checkoutReturnUrl(pendingPayment.orderId))}
+                                >
+                                    Check status
+                                </button>
+                                <button
+                                    type="button"
+                                    class="h-9 rounded-circle bg-surface px-4 text-xs font-semibold text-danger ring-1 ring-inset ring-danger/25 transition-colors hover:bg-danger-soft focus:outline-none focus:ring-2 focus:ring-danger/25"
                                     onclick={cancelPendingTransaction}
                                 >
                                     Cancel this attempt
                                 </button>
-                            {/if}
+                            </div>
                         </div>
                     </div>
                 {/if}

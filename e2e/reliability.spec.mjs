@@ -130,7 +130,7 @@ async function savePendingTopup(page) {
         JSON.stringify({ orderId: "TOPUP", returnPath: "/view/wallet", startedAt: Date.now() })));
 }
 
-test("a reloaded wallet with a pending payment verifies on the callback page and shows the new balance", async ({ page }) => {
+test("a reloaded wallet with a pending payment verifies on the callback page and shows the new balance", async ({ page, shop }) => {
     await signIn(page);
     await page.goto("/view/wallet");
     // Fills the server's short account cache with the balance from before the payment.
@@ -142,6 +142,21 @@ test("a reloaded wallet with a pending payment verifies on the callback page and
     await expect(page).toHaveURL(/\/view\/wallet(\?|$)/);
     await expect(page.getByRole("heading", { name: "300" })).toBeVisible({ timeout: 8000 });
     expect(await page.evaluate(() => localStorage.getItem("eatright:pending-payment"))).toBeNull();
+});
+
+test("Go to Wallet while pending shows the wallet banner instead of looping", async ({ page, shop }) => {
+    shop.pendingPolls = 99;
+    await signIn(page);
+    await page.goto("/view/settings");
+    await savePendingTopup(page);
+    await page.goto("/view/wallet");
+    await expect(page).toHaveURL(/\/view\/wallet\/callback\?/);
+    await expect(page.getByText("Payment pending", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Go to Wallet" }).click();
+    await expect(page).toHaveURL(/\/view\/wallet(\?|$)/);
+    await expect(page.getByText("Payment still pending")).toBeVisible();
+    await page.getByRole("button", { name: "Check status" }).click();
+    await expect(page).toHaveURL(/\/view\/wallet\/callback\?/);
 });
 
 test("a service worker update reloads once and preserves the active cart", async ({ page, shop }) => {
