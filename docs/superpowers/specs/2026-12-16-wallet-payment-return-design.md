@@ -37,19 +37,20 @@ iPhone users who pay in a UPI app come back to the wallet page instead of the ca
 - Still pending once retries run out: show "Check again" and "Go to Wallet". The pending record stays, so the wallet keeps blocking new top-ups.
 
 **Wallet page:**
-- If a pending payment is saved, on mount or when the page comes back from the back/forward cache (`pageshow` with `persisted`), go to `checkoutReturnUrl(orderId)` with `location.replace`. This is the fix for iOS reloads.
+- If a pending payment is saved and the wallet arrived by a full page load (SvelteKit navigation type `enter`) or came back from the back/forward cache (`pageshow` with `persisted`), go to `checkoutReturnUrl(orderId)` with `location.replace`. This is the fix for iOS reloads. In-app navigation (for example "Go to Wallet" on the callback page) does not redirect, so a still-pending payment cannot bounce the user between the two pages.
 - While the sheet is open, the current return handling stays: Worldline's `returnUrl`, `responseHandler`, and iOS `watchUpiReturn` after a UPI-app handoff all lead to the callback page.
 - The pending banner shows "Payment pending" with **Check status** (opens the callback page) and **Cancel** (clears only the local lock, with the existing "won't reverse a payment" note). The in-place poller, the "other tab" and "exhausted" states, and the storage-event mirroring are removed. A plain `storage` listener re-reads the pending record so other tabs lock and unlock.
 - The legacy `?payment=…&order_id=…` redirect stays.
 
 **Client modules:**
 - `pending-payment.ts` shrinks to `{ orderId, returnPath, startedAt }` in `localStorage`, with an in-memory fallback, and keeps the 30-minute expiry. `get`, `set` and `clear(orderId?)` stay. Attempts, `unverified`, `recordPaymentAttempt`, `rememberCallbackOrder` and `pendingPaymentChanged` are removed.
-- `payment-poller.ts` is deleted. The cross-tab "checking" lock goes with it, since status checks are read-only and safe to run twice.
+- `payment-poller.ts` shrinks to one small `pollPayment` used only by the callback page (kept as a plain module so it stays unit-testable). Saved retry counts and the cross-tab "checking" lock go, since status checks are read-only and safe to run twice.
+- When the backend confirms `PENDING` and nothing is saved (for example storage was lost on the gateway redirect), the callback page saves this order as pending, so the wallet still blocks a second top-up.
 - `payment-lock.ts` keeps `withPaymentLock` and `startWalletRecharge`, which stop a second tab from starting a recharge.
 
 ## Tests
 
-- Unit: rewrite `pending-payment.test.ts` for the smaller module, remove `payment-poller.test.ts` (keep its `watchUpiReturn` and `startWalletRecharge` cases, moved to the matching test files), and keep `wallet.test.ts` for `checkoutReturnUrl` and `walletPaymentOutcome`.
+- Unit: rewrite `pending-payment.test.ts` for the smaller module, rewrite `payment-poller.test.ts` for the smaller poller (keep its `watchUpiReturn` and `startWalletRecharge` cases), and keep `wallet.test.ts` for `checkoutReturnUrl` and `walletPaymentOutcome`.
 - e2e (`e2e/reliability.spec.mjs`): the existing "closed sheet settles" test goes through the callback page and ends on the wallet at ₹300 with no reload. New test: a saved pending payment plus loading `/view/wallet` lands on the callback page, then the wallet shows the new balance.
 
 ## Left to the builder
