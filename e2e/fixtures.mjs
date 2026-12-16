@@ -80,7 +80,7 @@ function foodcourt(privateKey, state) {
             case "/ajax/paymentStatus.jsp":
                 if (url.searchParams.get("orderid") !== "TOPUP") return send({}, 404);
                 state.polls++;
-                if (state.polls === 1) return send({ status: "PENDING" });
+                if (state.polls <= state.pendingPolls) return send({ status: "PENDING" });
                 state.balance = 300;
                 return send({ status: "SUCCESS", balance: 300, transaction: { amount: 50 } });
             default:
@@ -123,7 +123,7 @@ export const test = base.extend({
     shop: async ({ app, context }, use) => {
         const state = Object.assign(app.state, {
             balance: 250, stock: 5, expired: false, failedMenu: null, version: 1,
-            attempts: [], orders: new Set(), polls: 0,
+            attempts: [], orders: new Set(), polls: 0, pendingPolls: 1,
         });
         await context.route("**/*", route =>
             new URL(route.request().url()).origin === app.url ? route.continue() : route.abort());

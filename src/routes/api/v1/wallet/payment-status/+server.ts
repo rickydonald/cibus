@@ -5,6 +5,7 @@ import {
 } from "#lib/server/eatright.ts";
 import { foodcourtApiRequest, FoodcourtApiError } from "#lib/server/foodcourt-api.ts";
 import { DEV_MODE } from "#lib/server/dev.ts";
+import { clearEatRightDataCache } from "#lib/server/eatright-data.ts";
 
 export async function GET(event) {
   const orderId = event.url.searchParams.get("order_id")?.trim();
@@ -20,10 +21,13 @@ export async function GET(event) {
   if (!session.ok) return session.response;
 
   try {
-    return json(await foodcourtApiRequest(
+    const data = await foodcourtApiRequest<Record<string, unknown>>(
       `/ajax/paymentStatus.jsp?orderid=${encodeURIComponent(orderId)}`,
       { accessToken: session.accessToken },
-    ));
+    );
+    // The balance and transactions changed: don't serve the cached copies.
+    if (data?.status === "SUCCESS" || data?.status === "FAILURE") clearEatRightDataCache(session.accessToken);
+    return json(data);
   } catch (error) {
     const authError = foodcourtAuthErrorResponse(event, error);
     if (authError) return authError;

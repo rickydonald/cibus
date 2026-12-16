@@ -125,6 +125,25 @@ test("a closed payment sheet can still settle successfully", async ({ page, shop
     expect(await page.evaluate(() => localStorage.getItem("eatright:pending-payment"))).toBeNull();
 });
 
+async function savePendingTopup(page) {
+    await page.evaluate(() => localStorage.setItem("eatright:pending-payment",
+        JSON.stringify({ orderId: "TOPUP", returnPath: "/view/wallet", startedAt: Date.now() })));
+}
+
+test("a reloaded wallet with a pending payment verifies on the callback page and shows the new balance", async ({ page }) => {
+    await signIn(page);
+    await page.goto("/view/wallet");
+    // Fills the server's short account cache with the balance from before the payment.
+    await expect(page.getByRole("heading", { name: "250" })).toBeVisible();
+    await savePendingTopup(page);
+    await page.reload();
+    await expect(page).toHaveURL(/\/view\/wallet\/callback\?/);
+    await expect(page.getByText("Payment successful", { exact: true })).toBeVisible({ timeout: 8000 });
+    await expect(page).toHaveURL(/\/view\/wallet(\?|$)/);
+    await expect(page.getByRole("heading", { name: "300" })).toBeVisible({ timeout: 8000 });
+    expect(await page.evaluate(() => localStorage.getItem("eatright:pending-payment"))).toBeNull();
+});
+
 test("a service worker update reloads once and preserves the active cart", async ({ page, shop }) => {
     await openCart(page);
     await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
