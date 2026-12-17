@@ -3,7 +3,7 @@
 const JQUERY_URL = "https://www.paynimo.com/paynimocheckout/client/lib/jquery.min.js";
 const CHECKOUT_URL = "https://www.paynimo.com/paynimocheckout/server/lib/checkout.js";
 
-import { isAndroidDevice, isIosDevice, upiAppLinks, watchUpiReturn, type UpiAppLink, type UpiPlatform } from "./upi-app-links.ts";
+import { guardLeaveWarning, isAndroidDevice, isIosDevice, upiAppLinks, type UpiAppLink, type UpiPlatform } from "./upi-app-links.ts";
 
 type PnCheckout = (request: Record<string, unknown>) => void;
 type CheckoutWindow = Window & { $?: { pnCheckout?: PnCheckout } };
@@ -49,13 +49,15 @@ function upiPlatform(): UpiPlatform | null {
 /**
  * Opens Checkout. On payment Worldline posts to `checkout.returnUrl`, which
  * navigates the page away; `onClose` runs if the user closes the sheet or
- * Checkout reports back without navigating.
+ * Checkout reports back without navigating. `onAppHandoff` runs each time an
+ * iPhone user leaves for a UPI app (or saves the QR); Checkout stays open.
  */
 export async function openWorldlineCheckout(
     checkout: Record<string, unknown>,
-    onClose: () => void,
-    options: { upiAppButtons?: boolean; isActive?: () => boolean } = {},
+    onClose: (cancelled: boolean) => void,
+    options: { upiAppButtons?: boolean; isActive?: () => boolean; onAppHandoff?: () => void } = {},
 ): Promise<() => void> {
+    guardLeaveWarning();
     await loadScript(JQUERY_URL);
     if (options.isActive?.() === false) return () => {};
     await loadScript(CHECKOUT_URL);
@@ -65,24 +67,21 @@ export async function openWorldlineCheckout(
 
     let closed = false;
     const platform = options.upiAppButtons && checkout.paymentMode === "UPI" ? upiPlatform() : null;
-    // The QR and sheet can disappear while the user is still in their UPI app.
-    let stopReturn: (() => void) | undefined;
     function onHandoff() {
-        if (!closed && platform === "ios" && !stopReturn) stopReturn = watchUpiReturn(finish);
+        if (!closed && platform === "ios") options.onAppHandoff?.();
     }
     function dispose() {
         if (closed) return;
         closed = true;
-        stopReturn?.();
         stopUpiApps?.();
     }
-    function finish() {
+    function finish(cancelled: boolean) {
         if (closed) return;
         dispose();
-        onClose();
+        onClose(cancelled);
     }
     const stopUpiApps = platform
-        ? watchUpiQrForApps(String(checkout.totalamount ?? ""), platform, onHandoff, finish)
+        ? watchUpiQrForApps(String(checkout.totalamount ?? ""), platform, onHandoff, () => finish(true))
         : null;
 
     // Saved cards/UPI need the consumerId the backend signed into the token.
@@ -99,7 +98,11 @@ export async function openWorldlineCheckout(
                 ...checkout,
                 merchantLogoUrl: new URL("/icons/192.png", window.location.origin).href,
                 paymentMode: upiCheckoutMode(checkout.paymentMode, navigator.userAgent, platform !== null),
-                responseHandler: finish,
+                responseHandler(response?: { paymentMethod?: { paymentTransaction?: { statusCode?: string } } }) {
+                    const code = response?.paymentMethod?.paymentTransaction?.statusCode;
+                    // Worldline user abort / abort. The backend still decides settlement.
+                    finish(code === "0392" || code === "0397");
+                },
                 customStyle: {
                     PRIMARY_COLOR_CODE: "#e1320e",
                     SECONDARY_COLOR_CODE: "#FFFFFF",

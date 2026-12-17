@@ -3,7 +3,8 @@ export function isValidRechargeAmount(value: number): boolean {
 }
 
 // Worldline Checkout.js paymentMode values the in-app picker offers.
-export const CHECKOUT_PAYMENT_MODES = ["UPI", "netBanking", "cards"] as const;
+// Cards, net banking and other methods go through the hosted payment gateway.
+export const CHECKOUT_PAYMENT_MODES = ["UPI"] as const;
 export type CheckoutPaymentMode = (typeof CHECKOUT_PAYMENT_MODES)[number];
 
 export function isCheckoutPaymentMode(value: unknown): value is CheckoutPaymentMode {

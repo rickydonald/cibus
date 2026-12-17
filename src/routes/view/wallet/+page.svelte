@@ -6,9 +6,7 @@
         CheckIcon,
         ChevronRightIcon,
         ClockIcon,
-        CreditCardIcon,
         GlobeIcon,
-        LandmarkIcon,
         ListIcon,
         LockIcon,
         MinusIcon,
@@ -27,6 +25,7 @@
     import {
         fetchEatRight,
         getAccountSummary,
+        getPaymentStatus,
         readEatRightResponse,
     } from "#lib/client/eatright-client.ts";
     import { startWalletRecharge } from "#lib/client/payment-lock.ts";
@@ -59,6 +58,7 @@
         type WalletTransaction,
     } from "#lib/wallet/transactions.ts";
     import { checkoutReturnUrl } from "#lib/wallet/payment-status.ts";
+    import { pollUpiHandoff } from "#lib/client/payment-poller.ts";
     import { openWorldlineCheckout } from "#lib/client/worldline-checkout.ts";
     import * as publicEnv from "$app/env/public";
 
@@ -75,21 +75,9 @@
             icon: SmartphoneIcon,
         },
         {
-            mode: "netBanking",
-            label: "Net banking",
-            hint: "Pay from your bank account",
-            icon: LandmarkIcon,
-        },
-        {
-            mode: "cards",
-            label: "Debit or credit card",
-            hint: "Visa, Mastercard, RuPay",
-            icon: CreditCardIcon,
-        },
-        {
             mode: "gateway",
             label: "Payment gateway",
-            hint: "Continue on Worldline's page with all options",
+            hint: "Cards, net banking and other methods",
             icon: GlobeIcon,
         },
     ];
@@ -353,19 +341,34 @@
             pendingPayment = setPendingPayment(data.orderId, "/view/wallet");
             const orderId = data.orderId;
             const isActive = () => !destroyed && getPendingPayment()?.orderId === orderId;
+            let handoffCheck: ReturnType<typeof pollUpiHandoff> | undefined;
+            let leaving = false;
+            const verify = (mode: "normal" | "manual" | "cancel") => {
+                if (leaving || !isActive()) return;
+                leaving = true;
+                handoffCheck?.stop();
+                window.location.assign(checkoutReturnUrl(orderId, mode));
+            };
             try {
-                // Verify on sheet close or iOS return if Worldline hasn't redirected.
-                disposeCheckout = await openWorldlineCheckout(
-                    data.checkout,
-                    () => {
-                        if (isActive()) window.location.assign(checkoutReturnUrl(orderId));
+                // Sheet closed or Worldline reported back: verify on the callback page.
+                const dispose = await openWorldlineCheckout(data.checkout, cancelled => verify(cancelled ? "cancel" : "normal"), {
+                    isActive,
+                    upiAppButtons: publicEnv.PUBLIC_UPI_APP_BUTTONS === "true",
+                    // Back from a UPI app, Checkout stays open (the user may try another
+                    // app); the backend check moves on once the payment settles.
+                    onAppHandoff: () => {
+                        if (leaving || !isActive()) return;
+                        handoffCheck?.stop();
+                        handoffCheck = pollUpiHandoff(
+                            signal => getPaymentStatus(orderId, signal),
+                            manual => verify(manual ? "manual" : "normal"),
+                        );
                     },
-                    {
-                        isActive,
-                        upiAppButtons:
-                            publicEnv.PUBLIC_UPI_APP_BUTTONS === "true",
-                    },
-                );
+                });
+                disposeCheckout = () => {
+                    handoffCheck?.stop();
+                    dispose();
+                };
                 if (!isActive()) {
                     disposeCheckout();
                     return;

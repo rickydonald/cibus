@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { isIosDevice, upiAppLinks } from "../src/lib/client/upi-app-links.ts";
+import { guardLeaveWarning, isIosDevice, openUpiApp, upiAppLinks } from "../src/lib/client/upi-app-links.ts";
 
 const LINK =
     "upi://pay?pa=merchant@bank&pn=LOYOLA%20COLLEGE%20FOOD%20COURT&mc=5811&tr=ABC123&tn=Purchase&cu=INR&am=1.00&mam=1.00&mode=01";
@@ -50,4 +50,25 @@ test("QR amount must match the checkout exactly, including decimal and duplicate
         assert.deepEqual(upiAppLinks(qr + amount, "50.00"), []);
     }
     assert.deepEqual(upiAppLinks(qr + "0", "0"), []);
+});
+
+test("opening a UPI app skips Checkout's leave warning only briefly", (t) => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const page = Object.assign(new EventTarget(), { location: { href: "" } });
+    let warned = 0;
+    guardLeaveWarning(page as unknown as Window);
+    page.addEventListener("beforeunload", () => warned++); // Checkout's, added later
+    const leave = () => page.dispatchEvent(new Event("beforeunload"));
+
+    leave();
+    assert.equal(warned, 1, "closing the page still warns");
+
+    openUpiApp("intent://pay#Intent;scheme=upi;end", page as unknown as Window);
+    assert.equal(page.location.href, "intent://pay#Intent;scheme=upi;end");
+    leave();
+    assert.equal(warned, 1, "opening an app doesn't warn");
+
+    t.mock.timers.tick(1000);
+    leave();
+    assert.equal(warned, 2, "the warning is back after the handoff");
 });

@@ -1,3 +1,4 @@
+import { PAYMENT_BACKEND_TIMEOUT_MS } from "#lib/wallet/payment-status.ts";
 import { json } from "@sveltejs/kit";
 import {
   foodcourtAuthErrorResponse,
@@ -23,7 +24,7 @@ export async function GET(event) {
   try {
     const data = await foodcourtApiRequest<Record<string, unknown>>(
       `/ajax/paymentStatus.jsp?orderid=${encodeURIComponent(orderId)}`,
-      { accessToken: session.accessToken },
+      { accessToken: session.accessToken, timeoutMs: PAYMENT_BACKEND_TIMEOUT_MS },
     );
     // The balance and transactions changed: don't serve the cached copies.
     if (data?.status === "SUCCESS" || data?.status === "FAILURE") clearEatRightDataCache(session.accessToken);

@@ -3,8 +3,7 @@ import test, { type TestContext } from "node:test";
 import { setImmediate } from "node:timers/promises";
 import { clearPendingPayment, setPendingPayment } from "../src/lib/client/pending-payment.ts";
 import { startWalletRecharge } from "../src/lib/client/payment-lock.ts";
-import { pollPayment } from "../src/lib/client/payment-poller.ts";
-import { watchUpiReturn } from "../src/lib/client/upi-app-links.ts";
+import { PAYMENT_RETRY_DELAYS_MS, pollPayment, pollUpiHandoff } from "../src/lib/client/payment-poller.ts";
 import type { PaymentStatus } from "../src/lib/wallet/payment-status.ts";
 
 function browser(t: TestContext) {
@@ -32,20 +31,6 @@ function browser(t: TestContext) {
     }
     return { hide, nav, win };
 }
-
-test("a UPI handoff triggers verification once on return without pageshow", (t) => {
-    const { hide } = browser(t);
-    let returns = 0;
-    watchUpiReturn(() => returns++);
-    hide(false);
-    hide(true);
-    assert.equal(returns, 0);
-    hide(false);
-    hide(true);
-    hide(false);
-    assert.equal(returns, 1);
-});
-
 
 async function flush() {
     for (let i = 0; i < 5; i++) await setImmediate();
@@ -173,3 +158,90 @@ for (const locks of [false, true]) {
         assert.equal(await submit(), true);
     });
 }
+
+test("UPI handoff sends exhausted checks to manual verification exactly once", async (t) => {
+    browser(t);
+    const redirects: boolean[] = [];
+    const handoff = pollUpiHandoff(async () => ({ ok: true, data: { status: "PENDING" } }),
+        manual => redirects.push(manual));
+    await flush();
+    for (const delay of PAYMENT_RETRY_DELAYS_MS) {
+        assert.deepEqual(redirects, []);
+        t.mock.timers.tick(delay);
+        await flush();
+    }
+    t.mock.timers.tick(60000);
+    await flush();
+    assert.deepEqual(redirects, [true]);
+    handoff.stop();
+});
+
+test("UPI handoff sends settled payments to normal verification immediately", async (t) => {
+    browser(t);
+    const redirects: boolean[] = [];
+    pollUpiHandoff(async () => ({ ok: true, data: { status: "SUCCESS" } }),
+        manual => redirects.push(manual));
+    await flush();
+    assert.deepEqual(redirects, [false]);
+});
+
+test("a stalled check times out, retries with a fresh signal and ignores late responses", async (t) => {
+    browser(t);
+    const late = Promise.withResolvers<{ ok: true; data: PaymentStatus }>();
+    const signals: AbortSignal[] = [];
+    const updates: string[] = [];
+    pollPayment(async signal => {
+        signals.push(signal!);
+        return signals.length === 1 ? late.promise : { ok: true, data: { status: "SUCCESS" } };
+    }, (data, _, error) => updates.push(error ?? data.status!));
+    t.mock.timers.tick(60_000);
+    await flush();
+    assert.equal(signals[0].aborted, true);
+    assert.deepEqual(updates, ["The payment check timed out."]);
+    t.mock.timers.tick(3000);
+    await flush();
+    assert.equal(signals.length, 2);
+    assert.equal(signals[1].aborted, false);
+    late.resolve({ ok: true, data: { status: "FAILURE" } });
+    await flush();
+    assert.deepEqual(updates, ["The payment check timed out.", "SUCCESS"]);
+});
+
+test("returning from a UPI app replaces an interrupted check once across resume events", async (t) => {
+    const { hide, win } = browser(t);
+    const signals: AbortSignal[] = [];
+    const poller = pollPayment(signal => {
+        signals.push(signal!);
+        return new Promise(() => {});
+    }, () => assert.fail("unresolved check should never settle"));
+    hide(true);
+    t.mock.timers.tick(2000);
+    hide(false);
+    win.dispatchEvent(new Event("pageshow"));
+    win.dispatchEvent(new Event("focus"));
+    assert.equal(signals.length, 2);
+    assert.equal(signals[0].aborted, true);
+    assert.equal(signals[1].aborted, false);
+    poller.stop();
+    t.mock.timers.tick(120000);
+    win.dispatchEvent(new Event("focus"));
+    assert.equal(signals.length, 2);
+});
+
+test("a slow request can be retried manually even without AbortController", async (t) => {
+    browser(t);
+    const original = global.AbortController;
+    t.after(() => { global.AbortController = original; });
+    Reflect.deleteProperty(global, "AbortController");
+    let calls = 0;
+    const poller = pollPayment(() => {
+        calls++;
+        return new Promise(() => {});
+    }, () => assert.fail());
+    poller.refresh();
+    assert.equal(calls, 1);
+    t.mock.timers.tick(10_000);
+    poller.refresh();
+    assert.equal(calls, 2);
+    poller.stop();
+});

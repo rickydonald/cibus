@@ -28,29 +28,33 @@ async function loseCheckoutResponse(page) {
     await expect(page.getByText("Unable to reach EatRight. Please try again.")).toBeVisible();
 }
 
-test("a lost checkout response leaves a recoverable cart after reload", async ({ page, shop }) => {
-    await openCart(page);
-    await loseCheckoutResponse(page);
-    expect(shop.orders.size).toBe(1);
-    await page.reload();
-    await expect(placeOrder(page)).toBeEnabled();
-    await expect(page.getByText("Milk Tea", { exact: true })).toBeVisible();
-    expect(shop.attempts).toHaveLength(1);
-});
+test.describe("lost responses", () => {
+    test.use({ serviceWorkers: "block" });
 
-test("retry after a lost response reuses the ID and debits once", async ({ page, shop }) => {
-    await openCart(page);
-    await loseCheckoutResponse(page);
-    await page.reload();
-    await placeOrder(page).click();
-    await expect(page).toHaveURL(/confirmation\?order_no=TEST-001/);
-    expect(shop.attempts).toHaveLength(2);
-    expect(shop.attempts[1]).toEqual(shop.attempts[0]);
-    expect(shop.orders.size).toBe(1);
-    expect(shop.balance).toBe(230);
-    await expect.poll(() => page.evaluate(() => localStorage.getItem("eatright:order-checkout:STUDENT1"))).toBeNull();
-    await page.goto("/view/cart");
-    await expect(page.getByText("is empty")).toBeVisible();
+    test("a lost checkout response leaves a recoverable cart after reload", async ({ page, shop }) => {
+        await openCart(page);
+        await loseCheckoutResponse(page);
+        expect(shop.orders.size).toBe(1);
+        await page.reload();
+        await expect(placeOrder(page)).toBeEnabled();
+        await expect(page.getByText("Milk Tea", { exact: true })).toBeVisible();
+        expect(shop.attempts).toHaveLength(1);
+    });
+
+    test("retry after a lost response reuses the ID and debits once", async ({ page, shop }) => {
+        await openCart(page);
+        await loseCheckoutResponse(page);
+        await page.reload();
+        await placeOrder(page).click();
+        await expect(page).toHaveURL(/confirmation\?order_no=TEST-001/);
+        expect(shop.attempts).toHaveLength(2);
+        expect(shop.attempts[1]).toEqual(shop.attempts[0]);
+        expect(shop.orders.size).toBe(1);
+        expect(shop.balance).toBe(230);
+        await expect.poll(() => page.evaluate(() => localStorage.getItem("eatright:order-checkout:STUDENT1"))).toBeNull();
+        await page.goto("/view/cart");
+        await expect(page.getByText("is empty")).toBeVisible();
+    });
 });
 
 test("a stock change preserves the cart and allows a corrected quantity", async ({ page, shop }) => {
@@ -96,20 +100,33 @@ test("search keeps working when one menu fails and retries that counter", async 
     expect(requests).toEqual(["/api/v1/outlets/menu/2/2"]);
 });
 
-test("a closed payment sheet can still settle successfully", async ({ page, shop }) => {
-    await page.route("https://www.paynimo.com/**", route => route.fulfill({
-        contentType: "application/javascript",
-        body: route.request().url().endsWith("jquery.min.js") ? "window.$ = {}" : `
-            window.$.pnCheckout = ({ consumerData }) => {
-                const close = document.createElement("button");
-                close.textContent = "Close test payment";
-                close.onclick = () => consumerData.responseHandler({
-                    paymentMethod: { paymentTransaction: { statusCode: "0392" } }
-                });
-                document.body.prepend(close);
-            };`,
-    }));
-    await signIn(page);
+async function cancelGatewayPayment(page) {
+    // WebKit can bypass page routes for requests handled by a service worker.
+    // Substitute the SDK before its script elements ever reach the network.
+    await page.addInitScript(() => {
+        const append = document.head?.appendChild ?? Node.prototype.appendChild;
+        const scripts = {
+            "/paynimocheckout/client/lib/jquery.min.js": "window.$ = {}",
+            "/paynimocheckout/server/lib/checkout.js": `
+                window.$.pnCheckout = ({ consumerData }) => {
+                    const close = document.createElement("button");
+                    close.textContent = "Close test payment";
+                    close.onclick = () => consumerData.responseHandler({
+                        paymentMethod: { paymentTransaction: { statusCode: "0392" } }
+                    });
+                    document.body.prepend(close);
+                };`,
+        };
+        HTMLHeadElement.prototype.appendChild = function (element) {
+            if (element instanceof HTMLScriptElement && element.src.startsWith("https://www.paynimo.com/")) {
+                const source = scripts[new URL(element.src).pathname];
+                if (!source) throw new Error("Unexpected Worldline script");
+                element.src = "data:text/javascript," + encodeURIComponent(source);
+            }
+            return append.call(this, element);
+        };
+    });
+    await signIn(page, "GATEWAY");
     await page.goto("/view/wallet");
     await page.getByPlaceholder("0").fill("50");
     await page.getByRole("button", { name: "Add ₹50" }).click();
@@ -117,10 +134,39 @@ test("a closed payment sheet can still settle successfully", async ({ page, shop
     await expect(close).toBeVisible();
     expect(await page.evaluate(() => localStorage.getItem("eatright:pending-payment"))).toContain("TOPUP");
     await close.click();
-    await expect(page.getByText("Payment pending", { exact: true })).toBeVisible();
+}
+
+test("gateway cancellation releases the matching attempt after verified failure", async ({ page, shop }) => {
+    shop.cancelled = true;
+    await cancelGatewayPayment(page);
+    await expect(page.getByRole("heading", { name: "Payment cancelled" })).toBeVisible();
+    expect(shop.polls).toBe(1);
+    expect(await page.evaluate(() => localStorage.getItem("eatright:pending-payment"))).toBeNull();
+    await page.getByRole("button", { name: "Go to Wallet" }).click();
+    await expect(page.getByRole("heading", { name: "250" })).toBeVisible();
+    await page.getByPlaceholder("0").fill("50");
+    await expect(page.getByRole("button", { name: "Add ₹50" })).toBeEnabled();
+});
+
+test("gateway cancellation while pending requires an explicit unpaid dismissal", async ({ page, shop }) => {
+    shop.pendingPolls = 99;
+    await cancelGatewayPayment(page);
+    const dismiss = page.getByRole("button", { name: /dismiss this attempt/ });
+    await expect(dismiss).toBeVisible({ timeout: 15000 });
+    expect(shop.polls).toBe(3);
+    expect(await page.evaluate(() => localStorage.getItem("eatright:pending-payment"))).toContain("TOPUP");
+    await dismiss.click();
+    await expect(page).toHaveURL(/\/view\/wallet$/);
+    expect(await page.evaluate(() => localStorage.getItem("eatright:pending-payment"))).toBeNull();
+    expect(shop.balance).toBe(250);
+});
+
+test("a closed payment sheet can still settle successfully", async ({ page, shop }) => {
+    await cancelGatewayPayment(page);
+    await expect(page.getByText("Checkout closed", { exact: true })).toBeVisible();
     await expect(page.getByText("Payment successful", { exact: true })).toBeVisible({ timeout: 8000 });
     await expect(page).toHaveURL(/\/view\/wallet(\?|$)/);
-    await expect(page.getByRole("heading", { name: "300" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "300" })).toBeVisible({ timeout: 10000 });
     expect(shop.polls).toBeGreaterThanOrEqual(2);
     expect(await page.evaluate(() => localStorage.getItem("eatright:pending-payment"))).toBeNull();
 });
@@ -151,7 +197,7 @@ test("Go to Wallet while pending shows the wallet banner instead of looping", as
     await savePendingTopup(page);
     await page.goto("/view/wallet");
     await expect(page).toHaveURL(/\/view\/wallet\/callback\?/);
-    await expect(page.getByText("Payment pending", { exact: true })).toBeVisible();
+    await expect(page.getByText("Confirming your payment", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Go to Wallet" }).click();
     await expect(page).toHaveURL(/\/view\/wallet(\?|$)/);
     await expect(page.getByText("Payment still pending")).toBeVisible();
@@ -173,4 +219,98 @@ test("a service worker update reloads once and preserves the active cart", async
     await expect(page.getByText("Milk Tea", { exact: true })).toBeVisible();
     expect(reloads).toBe(1);
     expect(shop.orders.size).toBe(0);
+});
+
+test("leaving before the first status response keeps the recharge locked", async ({ page, shop }) => {
+    await signIn(page, "RETURN01");
+    let release;
+    const gate = new Promise(resolve => { release = resolve; });
+    await page.route("**/api/v1/wallet/payment-status?*", async route => {
+        const response = await route.fetch();
+        await gate;
+        await route.fulfill({ response });
+    });
+    try {
+        await page.goto("/view/wallet/callback?orderid=TOPUP");
+        await expect.poll(() => shop.polls).toBe(1);
+        await page.getByRole("button", { name: "Go to Wallet" }).click();
+        await expect(page.getByText("Payment still pending")).toBeVisible();
+        await expect(page.getByRole("button", { name: "Payment pending" })).toBeDisabled();
+    } finally {
+        release();
+    }
+});
+
+test("a failed verification request keeps the callback order locked", async ({ page, shop }) => {
+    await signIn(page, "RETURN02");
+    await page.route("**/api/v1/wallet/payment-status?*", route => route.abort());
+    await page.goto("/view/wallet/callback?order_id=TOPUP&status=SUCCESS");
+    await expect(page.getByText(/Having trouble reaching the server/)).toBeVisible();
+    await page.getByRole("button", { name: "Go to Wallet" }).click();
+    await expect(page.getByText("Payment still pending")).toBeVisible();
+    expect(await page.evaluate(() => localStorage.getItem("eatright:pending-payment"))).toContain("TOPUP");
+});
+
+test("after UPI retries run out the callback verifies once and offers a manual recheck", async ({ page, shop }) => {
+    await signIn(page, "RETURN03");
+    await page.goto("/view/wallet/callback?order_id=TOPUP&manual=1");
+    const check = page.getByRole("button", { name: "Check again" });
+    await expect(check).toBeEnabled();
+    expect(shop.polls).toBe(1);
+    await check.click();
+    await expect(page.getByText("Payment successful", { exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "300" })).toBeVisible();
+    expect(shop.polls).toBe(2);
+});
+
+for (const recovery of ["manual retry", "foreground return", "automatic timeout"]) {
+    test(`stalled payment verification recovers via ${recovery}`, async ({ page, shop }) => {
+        await signIn(page, "STALL");
+        await page.clock.install();
+        let release;
+        const gate = new Promise(resolve => { release = resolve; });
+        await page.route("**/api/v1/wallet/payment-status?*", async route => {
+            const response = await route.fetch();
+            await gate;
+            await route.fulfill({ response });
+        }, { times: 1 });
+        try {
+            await page.goto("/view/wallet/callback?order_id=TOPUP");
+            await expect.poll(() => shop.polls).toBe(1);
+            await page.clock.fastForward(10_100);
+            const retry = page.getByRole("button", { name: "Check again" });
+            await expect(retry).toBeEnabled();
+            if (recovery === "manual retry") {
+                await retry.click();
+            } else if (recovery === "foreground return") {
+                await page.evaluate(() => {
+                    window.dispatchEvent(new Event("pagehide"));
+                    window.dispatchEvent(new Event("pageshow"));
+                    window.dispatchEvent(new Event("focus"));
+                });
+            } else {
+                await page.clock.fastForward(50_000);
+                await page.clock.fastForward(3100);
+            }
+            await expect(page.getByText("Payment successful", { exact: true })).toBeVisible();
+            release();
+            await expect(page.getByRole("heading", { name: "300" })).toBeVisible();
+            expect(shop.polls).toBe(2);
+            expect(await page.evaluate(() => localStorage.getItem("eatright:pending-payment"))).toBeNull();
+        } finally {
+            release();
+        }
+    });
+}
+
+test("a hosted gateway failure hint without an ID still verifies the saved payment", async ({ page, shop }) => {
+    await signIn(page, "HOSTED");
+    await page.goto("/view/wallet");
+    await expect(page.getByRole("heading", { name: "250" })).toBeVisible();
+    await savePendingTopup(page);
+    await page.goto("/view/wallet/callback?status=FAILURE&order_id=");
+    await expect(page.getByText("Checkout closed", { exact: true })).toBeVisible();
+    await expect(page.getByText("Payment successful", { exact: true })).toBeVisible({ timeout: 8000 });
+    await expect(page.getByRole("heading", { name: "300" })).toBeVisible();
+    expect(shop.polls).toBe(2);
 });

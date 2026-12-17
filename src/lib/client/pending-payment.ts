@@ -54,8 +54,13 @@ export function getPendingPayment(): PendingPayment | null {
 
 export function setPendingPayment(orderId: string, returnPath: string): PendingPayment {
   const pending = { orderId, returnPath, startedAt: Date.now() };
+  const store = storage();
+  if (!store) {
+    unsaved = pending;
+    return pending;
+  }
   try {
-    storage()?.setItem(PENDING_PAYMENT_KEY, JSON.stringify(pending));
+    store.setItem(PENDING_PAYMENT_KEY, JSON.stringify(pending));
     unsaved = null;
   } catch {
     unsaved = pending;

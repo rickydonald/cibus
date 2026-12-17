@@ -36,6 +36,8 @@ test("turns Checkout's base64 QR image into a file with its bytes and type", asy
 
 function checkoutBrowser(t: TestContext, globals: Record<string, unknown>) {
     for (const [key, value] of Object.entries(globals)) {
+        // Checkout adds a page-wide leave-warning guard; these fakes don't need a real one.
+        if (key === "window") (value as { addEventListener?: () => void }).addEventListener ??= () => {};
         const previous = Object.getOwnPropertyDescriptor(global, key);
         Object.defineProperty(global, key, { configurable: true, value });
         t.after(() => {
@@ -162,4 +164,81 @@ test("a late QR decode cannot replace the newer UPI link on the same image", asy
     assert.deepEqual(links, ["upi://pay?pa=test&am=50&tr=data:B", ""]);
     assert.deepEqual(sheet.links, []);
     assert.equal(sheet.onSave, undefined);
+});
+
+test("an iPhone UPI app handoff keeps Checkout open and reports each handoff", async (t) => {
+    const hooks = registerHooks({
+        resolve(specifier, context, next) {
+            if (specifier !== "svelte" && !specifier.endsWith("UpiAppsSheet.svelte")) return next(specifier, context);
+            const stub = `
+                export default {};
+                export function mount(_, options) { Object.assign(document.sheet, options.props); return document; }
+                export function unmount() {}
+            `;
+            return { shortCircuit: true, url: "data:text/javascript," + encodeURIComponent(stub) };
+        },
+    });
+    t.after(() => hooks.deregister());
+    let changed!: () => void;
+    const sheet: { onHandoff?: () => void } = {};
+    checkoutBrowser(t, {
+        navigator: { userAgent: IPHONE },
+        document: {
+            sheet,
+            createElement: () => ({}),
+            head: { appendChild: (script: HTMLScriptElement) => queueMicrotask(() => script.onload?.(new Event("load"))) },
+            querySelector: () => null, querySelectorAll: () => [{ src: "data:A", offsetParent: {} }],
+        },
+        window: {
+            location: { origin: "https://example.test" },
+            $: { pnCheckout() {} },
+            BarcodeDetector: class { detect() { return [{ rawValue: "upi://pay?pa=test&am=50" }]; } },
+        },
+        MutationObserver: class {
+            constructor(callback: () => void) { changed = callback; }
+            observe() {}
+            disconnect() {}
+        },
+        Image: class { src = ""; decode() { return Promise.resolve(); } },
+    });
+    let closes = 0;
+    let handoffs = 0;
+    const dispose = await openWorldlineCheckout({ paymentMode: "UPI", totalamount: "50.00" }, () => closes++, {
+        upiAppButtons: true,
+        onAppHandoff: () => handoffs++,
+    });
+    changed();
+    await setImmediate();
+    await setImmediate();
+    sheet.onHandoff!();
+    sheet.onHandoff!(); // a second app after coming back
+    assert.equal(handoffs, 2);
+    assert.equal(closes, 0);
+    dispose();
+    sheet.onHandoff!();
+    assert.equal(handoffs, 2);
+});
+
+test("only abort codes signal cancellation and a duplicate callback is ignored", async (t) => {
+    let respond!: (result?: unknown) => void;
+    checkoutBrowser(t, {
+        navigator: { userAgent: IPHONE },
+        document: {
+            createElement: () => ({}),
+            head: { appendChild: (script: HTMLScriptElement) => queueMicrotask(() => script.onload?.(new Event("load"))) },
+        },
+        window: {
+            location: { origin: "https://example.test" },
+            $: { pnCheckout({ consumerData }: { consumerData: { responseHandler: typeof respond } }) {
+                respond = consumerData.responseHandler;
+            } },
+        },
+    });
+    for (const statusCode of ["0392", "0397", "0399", "0300", "0398", undefined]) {
+        const results: boolean[] = [];
+        await openWorldlineCheckout({}, cancelled => results.push(cancelled));
+        respond({ paymentMethod: { paymentTransaction: { statusCode } } });
+        respond();
+        assert.deepEqual(results, [statusCode === "0392" || statusCode === "0397"]);
+    }
 });

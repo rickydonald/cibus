@@ -59,19 +59,25 @@ export function isIosDevice(userAgent: string, maxTouchPoints: number): boolean 
     return /iPhone|iPad|iPod/.test(userAgent) || (/Macintosh/.test(userAgent) && maxTouchPoints > 1);
 }
 
-// A live Safari tab can resume without pageshow or a Worldline redirect.
-export function watchUpiReturn(onReturn: () => void) {
-    let left = false;
-    function stop() {
-        document.removeEventListener("visibilitychange", changed);
-    }
-    function changed() {
-        if (document.hidden) left = true;
-        else if (left) {
-            stop();
-            onReturn();
-        }
-    }
-    document.addEventListener("visibilitychange", changed);
-    return stop;
+let openingApp = false;
+let leaveGuarded = false;
+
+/**
+ * Worldline Checkout warns "Leave site?" on beforeunload, and Chrome on Android
+ * treats an app's intent link as leaving, though the page stays open. Window
+ * listeners run in the order added, so call this before Checkout loads: it
+ * stops Checkout's warning only while openUpiApp hands off to an app.
+ */
+export function guardLeaveWarning(target: Window = window): void {
+    if (leaveGuarded) return;
+    target.addEventListener("beforeunload", (event) => {
+        if (openingApp) event.stopImmediatePropagation();
+    });
+    leaveGuarded = true;
+}
+
+export function openUpiApp(href: string, target: Window = window): void {
+    openingApp = true;
+    setTimeout(() => (openingApp = false), 1000);
+    target.location.href = href;
 }

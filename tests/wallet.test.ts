@@ -42,11 +42,10 @@ test("accepts whole-rupee recharges above the former Rs.1000 limit", () => {
     assert.equal(isValidRechargeAmount(Number.POSITIVE_INFINITY), false);
 });
 
-test("accepts only the in-app Worldline payment modes", () => {
-    for (const mode of ["UPI", "cards", "netBanking"]) {
-        assert.equal(isCheckoutPaymentMode(mode), true);
-    }
-    for (const mode of ["all", "upi", "wallets", "", null, undefined, 1]) {
+test("accepts only UPI for in-app Worldline Checkout", () => {
+    assert.equal(isCheckoutPaymentMode("UPI"), true);
+    // Cards, net banking and the rest go through the hosted payment gateway.
+    for (const mode of ["cards", "netBanking", "all", "upi", "wallets", "", null, undefined, 1]) {
         assert.equal(isCheckoutPaymentMode(mode), false);
     }
 });

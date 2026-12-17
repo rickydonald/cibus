@@ -32,6 +32,9 @@ test("API configuration is resolved at request time without crashing module impo
     setFoodcourtApiBaseUrl(" https://example.test/foodcourtapi/// ");
     assert.equal(officialApiUrl("ajax/test.jsp"), "https://example.test/foodcourtapi/ajax/test.jsp");
     assert.equal(officialApiUrl("/"), "https://example.test/foodcourtapi/");
+    const timeout = t.mock.method(AbortSignal, "timeout", () => new AbortController().signal);
     assert.deepEqual(await foodcourtApiRequest("/ajax/test.jsp"), { ok: true });
+    await foodcourtApiRequest("/ajax/paymentStatus.jsp", { timeoutMs: 55_000 });
+    assert.deepEqual(timeout.mock.calls.map(call => call.arguments[0]), [15_000, 55_000]);
     assert.equal(fetchMock.mock.calls[0].arguments[0], "https://example.test/foodcourtapi/ajax/test.jsp");
 });

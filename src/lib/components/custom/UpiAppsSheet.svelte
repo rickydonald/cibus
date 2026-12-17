@@ -86,7 +86,7 @@
 
 <script lang="ts">
     import { CheckIcon, ChevronDownIcon, DownloadIcon, LayoutGridIcon } from "@lucide/svelte";
-    import type { UpiAppLink } from "#lib/client/upi-app-links.ts";
+    import { openUpiApp, type UpiAppLink } from "#lib/client/upi-app-links.ts";
 
     let {
         links,
@@ -106,6 +106,7 @@
 
     let minimised = $state(false);
     let saved = $state(false);
+    let waiting = $state(false);
     let failedLogos = $state<string[]>([]);
 
     const title = $derived.by(() => {
@@ -114,8 +115,9 @@
     });
 
     function open(href: string) {
+        waiting = true;
         onHandoff();
-        window.location.href = href;
+        openUpiApp(href);
     }
 
     function save() {
@@ -149,7 +151,11 @@
                 <span class="title">{title}</span>
                 {#if !minimised}
                     <span class="sub" transition:fold>
-                        {saved ? "Open your UPI app and choose Scan from gallery." : "Approve in the app, then come back here."}
+                        {saved
+                            ? "Open your UPI app and choose Scan from gallery."
+                            : waiting
+                              ? "Waiting for your payment. This updates on its own, or pick another app."
+                              : "Approve in the app, then come back here."}
                     </span>
                 {/if}
             </span>

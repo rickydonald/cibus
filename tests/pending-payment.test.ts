@@ -72,3 +72,14 @@ test("ignores a malformed record", (t) => {
   storage.setItem(KEY, "{");
   assert.equal(getPendingPayment(), null);
 });
+
+test("keeps the payment in memory if accessing localStorage itself is denied", (t) => {
+  browser(t);
+  Object.defineProperty(window, "localStorage", {
+    get() { throw new Error("Storage access denied"); },
+  });
+  const pending = setPendingPayment("ORD126", "/view/wallet");
+  assert.deepEqual(getPendingPayment(), pending);
+  clearPendingPayment("ORD126");
+  assert.equal(getPendingPayment(), null);
+});

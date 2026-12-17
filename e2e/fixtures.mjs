@@ -74,15 +74,35 @@ function foodcourt(privateKey, state) {
                     orderid: 1, grand_total: 20, delivered: "N", payment_status: "PAID",
                     items: [{ item_id: 1, item_name: "Milk Tea", qty: 1, total: 20, price: 20 }] }] });
             case "/ajax/api/getUserWalletTransactions.jsp":
-                return send({ transactions: [] });
+                return send({ transactions: state.credits });
             case "/ajax/payment/fccheckout.jsp":
-                return send({ status: "checkout", orderId: "TOPUP", checkout: { paymentMode: "UPI", totalamount: form.get("amount") } });
+                state.starts.push(Object.fromEntries(form));
+                if (state.checkoutError) return send({ message: "Checkout unavailable" }, state.checkoutError);
+                state.amount = Number(form.get("amount"));
+                return send({ status: "checkout", orderId: "TOPUP", checkout: {
+                    paymentMode: form.get("paymentMode"), totalamount: state.amount.toFixed(2),
+                    txnId: "TOPUP", currency: "INR",
+                } });
+            case "/ajax/payment/fcmkpayment.jsp":
+                if (req.method === "POST") {
+                    state.starts.push(Object.fromEntries(form));
+                    state.amount = Number(form.get("amount"));
+                    return send({ status: "redirect", url: "/ajax/payment/fcmkpayment.jsp?orderid=TOPUP" });
+                }
+                state.callback = url.searchParams.get("app_callback_path");
+                res.writeHead(302, { Location: "https://gateway.invalid/pay" });
+                return res.end();
             case "/ajax/paymentStatus.jsp":
                 if (url.searchParams.get("orderid") !== "TOPUP") return send({}, 404);
                 state.polls++;
+                if (state.cancelled) return send({ status: "FAILURE" });
                 if (state.polls <= state.pendingPolls) return send({ status: "PENDING" });
-                state.balance = 300;
-                return send({ status: "SUCCESS", balance: 300, transaction: { amount: 50 } });
+                if (!state.credits.length) {
+                    state.balance += state.amount;
+                    state.credits.push({ date: "16-12-2026 10:00 AM", type: "CREDIT", remarks: "Wallet deposit",
+                        amount: state.amount, balance: state.balance, orderid: "TOPUP" });
+                }
+                return send({ status: "SUCCESS", order_id: "TOPUP", balance: state.balance, transaction: state.credits[0] });
             default:
                 return send({ message: "Unknown fixture endpoint" }, 404);
         }
@@ -122,8 +142,9 @@ export const test = base.extend({
     baseURL: async ({ app }, use) => use(app.url),
     shop: async ({ app, context }, use) => {
         const state = Object.assign(app.state, {
+            amount: 50, credits: [], starts: [], checkoutError: null, callback: null,
             balance: 250, stock: 5, expired: false, failedMenu: null, version: 1,
-            attempts: [], orders: new Set(), polls: 0, pendingPolls: 1,
+            attempts: [], orders: new Set(), polls: 0, pendingPolls: 1, cancelled: false,
         });
         await context.route("**/*", route =>
             new URL(route.request().url()).origin === app.url ? route.continue() : route.abort());

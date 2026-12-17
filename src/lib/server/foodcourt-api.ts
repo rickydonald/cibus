@@ -51,6 +51,7 @@ export async function foodcourtApiRequest<T>(
         accessToken?: string;
         method?: "GET" | "POST";
         body?: URLSearchParams;
+        timeoutMs?: number;
         headers?: Record<string, string>;
     } = {},
 ): Promise<T> {
@@ -67,7 +68,7 @@ export async function foodcourtApiRequest<T>(
         headers,
         body: options.body?.toString(),
         cache: "no-store",
-        signal: AbortSignal.timeout(FOODCOURT_API_TIMEOUT_MS),
+        signal: AbortSignal.timeout(options.timeoutMs ?? FOODCOURT_API_TIMEOUT_MS),
     });
     const payload = parsePayload(await response.text());
 
